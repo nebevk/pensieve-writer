@@ -198,7 +198,7 @@ describe("her text, saved and read back", () => {
 });
 
 describe("earlier versions", () => {
-  it("are taken hourly and daily, and the oldest go past 48 hourly, 30 daily and 20 kept by hand", async () => {
+  it("are taken hourly and daily, and the oldest go past 48 hourly, 30 daily and 20 kept by hand a week old", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const start = new Date(2026, 0, 5, 8, 0).getTime();
     const hour = 60 * 60 * 1000;
@@ -233,7 +233,18 @@ describe("earlier versions", () => {
       vi.setSystemTime(start + 41 * 24 * hour + kept * 1000);
       await keepSnapshot(withText(writing, `Shranjeno ${kept}.`));
     }
-    expect(await kinds(writing.id)).toEqual({ hourly: 48, daily: 30, manual: 20 });
+    // Within a week every one stays (ARCH-26): a busy hour never pushes out the one from before a chapter went.
+    expect(await kinds(writing.id)).toEqual({ hourly: 48, daily: 30, manual: 22 });
+    const oldest = (await sqliteStorage.listSnapshots(writing.id)).filter((item) => item.kind === "manual").at(-1);
+    expect(oldest && (await readSnapshotChapters(oldest.id))[0].plainText).toBe("Shranjeno 1.");
+
+    // A week on, the newest 20 stay.
+    vi.setSystemTime(start + 49 * 24 * hour);
+    await keepSnapshot(withText(writing, "Teden pozneje."));
+    expect((await kinds(writing.id)).manual).toBe(20);
+    const manual = (await sqliteStorage.listSnapshots(writing.id)).filter((item) => item.kind === "manual");
+    expect((await readSnapshotChapters(manual[0].id))[0].plainText).toBe("Teden pozneje.");
+    expect((await readSnapshotChapters(manual.at(-1)!.id))[0].plainText).toBe("Shranjeno 4.");
   });
 
   it("restoring one keeps the text as it is first, and brings back notes the project no longer has", async () => {

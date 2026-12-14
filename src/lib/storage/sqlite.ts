@@ -44,6 +44,9 @@ const SCHEMA_VERSION = 4;
 const HOURLY_LIMIT = 48;
 const DAILY_LIMIT = 30;
 const MANUAL_LIMIT = 20;
+/** How long a snapshot kept before a change stays, however many come after it (ARCH-26). */
+const KEPT_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const KEPT_CEILING = 200;
 // Chapters written in one statement: thirteen values each, far inside what SQLite binds to one statement.
 const CHAPTERS_PER_WRITE = 400;
 
@@ -508,7 +511,25 @@ async function insertSnapshot(db: Database, writing: Writing, kind: SnapshotKind
      VALUES ($1, $2, $3, $4, $5)`,
     [crypto.randomUUID(), writing.id, new Date().toISOString(), kind, payload],
   );
-  const limit = kind === "daily" ? DAILY_LIMIT : kind === "hourly" ? HOURLY_LIMIT : MANUAL_LIMIT;
+  if (kind === "hourly" || kind === "daily") {
+    await db.execute(
+      `DELETE FROM snapshots
+       WHERE project_id = $1
+         AND kind = $2
+         AND id NOT IN (
+           SELECT id FROM snapshots
+           WHERE project_id = $1 AND kind = $2
+           ORDER BY created_at DESC
+           LIMIT $3
+         )`,
+      [writing.id, kind, kind === "daily" ? DAILY_LIMIT : HOURLY_LIMIT],
+    );
+    return;
+  }
+  // Ones kept before a change (a delete, a replace, a restore) stay a week whatever their number, so an hour of
+  // tidying ideas never pushes out the one from before a chapter went (ARCH-26); past the week the newest 20 stay.
+  // Never more than KEPT_CEILING of a kind, whatever their age, so the file can't grow without end.
+  const weekAgo = new Date(Date.now() - KEPT_WEEK_MS).toISOString();
   await db.execute(
     `DELETE FROM snapshots
      WHERE project_id = $1
@@ -518,8 +539,17 @@ async function insertSnapshot(db: Database, writing: Writing, kind: SnapshotKind
          WHERE project_id = $1 AND kind = $2
          ORDER BY created_at DESC
          LIMIT $3
+       )
+       AND (
+         created_at < $4
+         OR id NOT IN (
+           SELECT id FROM snapshots
+           WHERE project_id = $1 AND kind = $2
+           ORDER BY created_at DESC
+           LIMIT $5
+         )
        )`,
-    [writing.id, kind, limit],
+    [writing.id, kind, MANUAL_LIMIT, weekAgo, KEPT_CEILING],
   );
 }
 

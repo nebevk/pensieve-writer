@@ -1,6 +1,6 @@
 import { readBackupFile } from "$lib/storage/backup";
 import { backupFile, type BackupContent, type BackupWriting } from "$lib/storage/backupFile";
-import { unsavedNotesAndTasks } from "$lib/storage/organize";
+import { unsavedNotesAndTasks, type Note, type Task } from "$lib/storage/organize";
 import { t } from "$lib/ui.svelte";
 import { listKeptCopies, removeKeptCopy, rescueName, rescueTail, writeKeptCopy, type KeptCopy } from "./kept";
 
@@ -48,6 +48,8 @@ export class Rescue {
   #asked = new Set<string>();
   #waiting: KeptCopy[] = [];
   #lastTry = -Infinity;
+  // Notes and to-dos refused because their project had closed (ARCH-25): by project, a copy's name and what it holds.
+  #refused = new Map<string, { name: string; notes: Map<string, Note>; tasks: Map<string, Task> }>();
   // Copies are written and removed one after another, never two at once.
   #queue: Promise<unknown> = Promise.resolve();
 
@@ -95,6 +97,33 @@ export class Rescue {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Notes or to-dos saved for a project that had closed meanwhile (typed as a switch ran, ARCH-25): into a rescue
+   * copy of their own for that project, with any refused before, offered back when it opens, this time too. The
+   * copy holds no writing, and only what is newer than the project's comes back. True once they are on the disk.
+   */
+  keepRefused(refused: { notes: Note[]; tasks: Task[] }): Promise<boolean> {
+    return this.#run(async () => {
+      const projects = new Set([...refused.notes, ...refused.tasks].map((item) => item.projectId).filter(Boolean));
+      let kept = true;
+      for (const projectId of projects) {
+        const held = this.#refused.get(projectId) ?? { name: rescueName(projectId, t("rescueNotesName"), new Date()), notes: new Map(), tasks: new Map() };
+        for (const note of refused.notes) if (note.projectId === projectId) held.notes.set(note.id, note);
+        for (const task of refused.tasks) if (task.projectId === projectId) held.tasks.set(task.id, task);
+        this.#refused.set(projectId, held);
+        const file = { ...backupFile({ id: projectId, title: "", folders: [] }, [], [...held.notes.values()], [...held.tasks.values()], new Date().toISOString()), rescue: true };
+        try {
+          await writeKeptCopy("rescue", held.name, JSON.stringify(file));
+          // Offered when the project opens again, even if it was offered its copies once already this time.
+          this.#asked.delete(projectId);
+        } catch {
+          kept = false;
+        }
+      }
+      return kept;
+    });
   }
 
   /** A save worked: this time's copy goes, once neither the page nor any note or to-do waits to be saved. */
@@ -151,6 +180,8 @@ export class Rescue {
   /** Brought back: the copy goes, and the next one, if any, is offered. */
   async done(offer: RescueOffer): Promise<void> {
     if (this.offer === offer) this.offer = null;
+    // Refused notes brought back: a later refusal starts a copy of its own.
+    if (this.#refused.get(offer.backup.projectId)?.name === offer.name) this.#refused.delete(offer.backup.projectId);
     await this.#run(() => removeKeptCopy("rescue", offer.name)).catch(() => undefined);
     this.#waiting = this.#waiting.filter((copy) => copy.name !== offer.name);
     await this.#offerNext(offer.backup.projectId);

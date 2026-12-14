@@ -48,8 +48,11 @@ export type NoteSavingWatch = {
   failed: (error: unknown) => void;
   /** Every change waiting was saved. */
   saved: () => void;
-  /** A change for a project that isn't open any more was let go: said once. */
-  lost: (message: string) => void;
+  /**
+   * A change for a project that isn't open any more was refused (a note typed as a switch ran): it leaves the
+   * queue, and the page keeps it in a rescue copy for its own project (ARCH-25).
+   */
+  lost: (message: string, refused: { notes: Note[]; tasks: Task[] }) => void;
 };
 let savingWatch: NoteSavingWatch | null = null;
 
@@ -70,11 +73,14 @@ const saves = createSaveQueue<Change>({
       else if (change.kind === "task") await withProjectDb(change.task.projectId, (db) => writeTaskWith(db, change.task));
       else await withDb((db) => db.execute(`DELETE FROM tasks WHERE id = $1`, [change.id]));
     } catch (error) {
-      // A change for a project that isn't open any more is said once and let go: kept, it would wait
-      // forever and hold up every switch, backup and close behind it.
+      // A change for a project that isn't open any more leaves the queue: kept there, it would wait forever
+      // and hold up every switch, backup and close behind it. The page keeps it in a rescue copy instead.
       if (error instanceof Error && error.message === t("errOtherProject")) {
         saveError?.(error.message);
-        savingWatch?.lost(error.message);
+        savingWatch?.lost(error.message, {
+          notes: change.kind === "note" ? [change.note] : [],
+          tasks: change.kind === "task" ? [change.task] : [],
+        });
         return;
       }
       throw error;

@@ -165,6 +165,32 @@ describe("the rescue copy", () => {
     expect(rescue.offer).toBeNull();
   });
 
+  it("keeps notes refused as a switch ran in a copy for their own project, gathering later ones into it (ARCH-25)", async () => {
+    const rescue = new Rescue(host("p2"));
+    await rescue.keepRefused({ notes: [note("ana", "p1")], tasks: [] });
+    await rescue.keepRefused({ notes: [{ ...note("ana", "p1"), plainText: "Novejše" }, note("bor", "p1")], tasks: [] });
+    const copies = written();
+    expect(copies).toHaveLength(2);
+    expect(copies[0].name).toBe(copies[1].name);
+    expect(copies[1].name.endsWith(rescueTail("p1"))).toBe(true);
+    expect(copies[1].file.rescue).toBe(true);
+    expect(copies[1].file.writings).toEqual([]);
+    expect(copies[1].file.notes.map((item: Note) => [item.id, item.plainText])).toEqual([["ana", "Novejše"], ["bor", "Anine besede, čšž"]]);
+  });
+
+  it("offers refused notes when their project opens again, even if it was asked once already this time", async () => {
+    const rescue = new Rescue(host());
+    await rescue.check("p1");
+    await rescue.keepRefused({ notes: [note("ana", "p1")], tasks: [] });
+    const [copy] = written();
+    onDisk([{ name: copy.name, path: "C:\\refused.json", bytes: 1, modified: 5 }, { projectId: "p1", savedAt: copy.file.savedAt, writings: [], notes: copy.file.notes, tasks: [], rescue: true } as unknown as BackupContent]);
+    await rescue.check("p1");
+    expect(rescue.offer?.name).toBe(copy.name);
+    expect(rescue.offer?.beside).toBe(false);
+    await rescue.done(rescue.offer!);
+    expect(removed()).toEqual([copy.name]);
+  });
+
   it("brought back beside its writing, comes as a writing of its own, named so", () => {
     const backup = { projectId: "p1", savedAt: "", writings: [writing] } as unknown as BackupContent;
     const [beside] = besideItsWriting(backup).writings;

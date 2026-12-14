@@ -343,6 +343,13 @@ describe("Drive backups", () => {
     // Nothing with text in it at all: that isn't a backup to restore.
     const nothing = backupFile({ id: "p1", title: "Projekt", folders: [] }, [{ ...empty, folder: "", position: 0 }], [], [], new Date().toISOString());
     expect(() => parseBackup(JSON.stringify(nothing))).toThrow("isn't a Pensieve backup");
+    // A rescue copy of notes refused as a switch ran holds no writing, only them (ARCH-25); empty, it is nothing.
+    const note = { id: "ana", projectId: "p1", title: "Ana", plainText: "Čšž", updatedAt: "2026-12-14T10:00:00.000Z" };
+    const notesOnly = parseBackup(JSON.stringify({ ...backupFile({ id: "p1", title: "", folders: [] }, [], [note], [], ""), rescue: true }));
+    expect(notesOnly.writings).toEqual([]);
+    expect(notesOnly.notes.map((item) => item.id)).toEqual(["ana"]);
+    expect(() => parseBackup(JSON.stringify({ ...backupFile({ id: "p1", title: "", folders: [] }, [], [], [], ""), rescue: true }))).toThrow("isn't a Pensieve backup");
+    expect(() => parseBackup(JSON.stringify(backupFile({ id: "p1", title: "", folders: [] }, [], [note], [], "")))).toThrow("isn't a Pensieve backup");
   });
 
   it("refuses files that aren't backups", () => {

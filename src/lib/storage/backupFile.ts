@@ -100,7 +100,11 @@ export function parseBackup(text: string): BackupContent {
   }
   // A writing with no chapters holds no text (a save cut short): it is left out, not the whole file.
   writings = writings.filter((writing) => writing && Array.isArray(writing.chapters) && writing.chapters.length > 0);
-  if (writings.length === 0) throw new Error(t("errNotBackup"));
+  const notes = Array.isArray(file.notes) ? (file.notes as Note[]) : [];
+  const tasks = Array.isArray(file.tasks) ? (file.tasks as Task[]) : [];
+  const rescue = file.rescue === true;
+  // A rescue copy of notes and to-dos alone (refused as a switch ran, ARCH-25) has no writing; any other copy needs one.
+  if (writings.length === 0 && !(rescue && notes.length + tasks.length > 0)) throw new Error(t("errNotBackup"));
   if (writings.some((writing) => writing.chapters.some((chapter) => !chapter || chapter.contentJson?.type !== "doc"))) {
     throw new Error(t("errBackupChapter"));
   }
@@ -118,8 +122,8 @@ export function parseBackup(text: string): BackupContent {
       folder: str(writing.folder),
       position: Number.isFinite(writing.position) ? Number(writing.position) : index,
     })),
-    notes: Array.isArray(file.notes) ? (file.notes as Note[]) : [],
-    tasks: Array.isArray(file.tasks) ? (file.tasks as Task[]) : [],
-    rescue: file.rescue === true,
+    notes,
+    tasks,
+    rescue,
   };
 }

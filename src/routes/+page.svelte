@@ -265,7 +265,8 @@
       noteSaveError = "";
       rescue.saved();
     },
-    lost: (message) => notice(message),
+    // Typed as a switch ran, for the project being left: kept in a rescue copy for it, offered when it opens (ARCH-25).
+    lost: (message, refused) => void rescue.keepRefused(refused).then((kept) => notice(kept ? t("refusedKept") : message)),
   });
   // What the window bar, the bar under the page and Home say: the page's save, or else a note's that failed.
   const shownSave = $derived<SaveStatus>(saveStatus.state !== "error" && noteSaveError ? { state: "error", message: noteSaveError } : saveStatus);
@@ -1497,6 +1498,8 @@
       await restoreContent(offer.beside ? besideItsWriting(offer.backup) : offer.backup);
       await rescue.done(offer);
       view = "write";
+      // Its notes and to-dos show at once, also when Write was open already.
+      void loadOrganizer();
       notice(t("rescueBack"));
     } catch (error) {
       reportSaveError(errorMessage(error));
@@ -2393,7 +2396,9 @@
   />
   {/if}
   {#if view === "write"}
-<div class="shell" class:collapsed class:zen class:paneled={panelOpen}>
+<!-- While the editor is closed for a change (a switch, a restore), nothing here takes typing or clicks: a note typed
+     then would be saved for the project being left (ARCH-25). Windows such as Settings are outside it. -->
+<div class="shell" class:collapsed class:zen class:paneled={panelOpen} inert={restoring}>
   <Sidebar
     {chapters}
     {activeId}
@@ -2672,7 +2677,7 @@
   {/if}
 </div>
   {:else if writing}
-    <div class="alt" class:home={view === "home"} class:settings={view === "settings"}>
+    <div class="alt" class:home={view === "home"} class:settings={view === "settings"} inert={restoring}>
       {#if view === "home"}
         {@render homeHeader()}
         <span class="decor-low" aria-hidden="true"></span>
@@ -2954,6 +2959,7 @@
     {@const saved = new Date(offer.backup.savedAt)}
     <RescueOffer
       beside={offer.beside}
+      notesOnly={offer.backup.writings.length === 0}
       title={offer.backup.writings[0]?.title || t("untitled")}
       date={Number.isNaN(saved.getTime()) ? t("unknownDate") : saved.toLocaleString(locale())}
       onBringBack={() => bringBackRescue(offer)}

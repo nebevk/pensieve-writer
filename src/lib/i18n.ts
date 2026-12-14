@@ -758,6 +758,10 @@ const en = {
   rescueOfferBeside:
     "Last time, Pensieve couldn't save “{title}” to this project, so it kept your words in a rescue copy ({date}). “{title}” has changed since, so they come back beside it, as a writing of their own.",
   rescuedTitle: "{title} (rescue copy)",
+  rescueNotesName: "Notes and to-dos",
+  rescueNotesOffer: "Some notes or to-dos you changed while Pensieve was opening another project couldn't be saved here then, so they were kept in a rescue copy ({date}). Bring them back?",
+  rescueNotesHint: "Only what is newer than the project's comes back; nothing else changes.",
+  refusedKept: "A note or to-do changed while projects were switching is kept in a rescue copy. Pensieve offers it back when its project opens.",
   // What Windows shows while it waits to shut down, as Pensieve saves (ARCH-23).
   shutdownSaving: "Pensieve is saving your words",
   notNow: "Not now",
@@ -1511,6 +1515,10 @@ const sl: Record<UiKey, string> = {
   rescueOfferBeside:
     "Zadnjič Pensieve ni mogel shraniti »{title}« v ta projekt, zato je vaše besede shranil v reševalno kopijo ({date}). Besedilo »{title}« se je od takrat spremenilo, zato se vrnejo poleg njega, kot samostojno besedilo.",
   rescuedTitle: "{title} (reševalna kopija)",
+  rescueNotesName: "Zapiski in opravila",
+  rescueNotesOffer: "Nekaterih zapiskov ali opravil, ki ste jih spremenili, ko je Pensieve odpiral drug projekt, takrat ni bilo mogoče shraniti sem, zato so v reševalni kopiji ({date}). Jih vrnem?",
+  rescueNotesHint: "Vrne se le, kar je novejše od tega v projektu; nič drugega se ne spremeni.",
+  refusedKept: "Zapisek ali opravilo, spremenjeno med menjavo projektov, je v reševalni kopiji. Pensieve ga ponudi nazaj, ko se njegov projekt odpre.",
   shutdownSaving: "Pensieve shranjuje vaše besede",
   notNow: "Ne zdaj",
   bringThemBack: "Vrni jih",
