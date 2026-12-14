@@ -61,12 +61,13 @@ closes (the Drive backup takes seconds and the page stays open) are saved before
 snapshot before its delete holds the page's last unsaved words; resetting the example books asks first. Also
 fixed that day: ARCH-25 (nothing on the page takes typing while a switch runs, and a note or to-do refused
 for a project that closed goes into a rescue copy for it, offered when it opens again) and ARCH-26 (a
-snapshot kept before a change stays a week however many come after it, then the newest 20; at most 200).
+snapshot kept before a change stays a week however many come after it, then the newest 20; at most 200),
+and ARCH-27 (a clock set back by a flat battery: the backup just written is never pruned, earlier versions
+are taken, kept and listed in the order they were made, and a last time in the future counts as due).
 Still open:
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
-| **ARCH-27** A clock set back | A failing laptop battery can set the date back. Backups are pruned by file time (`backup.rs` `prune_old_backups`), so the new one, the oldest by time, is deleted as it is written; the hourly backup and snapshot timers see a negative wait and skip; Settings still says all is well. Fix: never prune the file just written, prune snapshots by `rowid`, treat a negative wait as due | Open | P2 |
 | **ARCH-28** Backups after a new folder | Changing the backup folder keeps each project's "unchanged since" memory, so the new folder gets nothing until a project changes; projects she doesn't open are never backed up. Fix: forget it when the folder changes; maybe a one-time backup of every library project | Open | P2 |
 | **ARCH-29** Reading another project while it opens | `readProject` (search across projects, All projects in Ideas) opens another file outside the queue and closes it by its URL. If she opens that same project meanwhile, the close may shut the pool the open project uses, and saves fail until a restart (rescue copies still keep the text). Not verified against the SQL plugin's source. Fix: run it in `enqueue` and check the open path there | Suspected | P2 |
 | **ARCH-30** Small ones | Kept copies named to the second, so two erases of same-titled writings in one second keep one (`kept.ts`); "Moj disk" and other localized Drive names aren't seen as synced (`library.ts`); the picture cache is keyed by file path, so a project trashed and remade at that path in one session may skip storing a picture; Drive keeps 20 backups per project by count, two or three days of her writing (keep one a day for a month too); snapshots (up to 118 per writing, each with every note) and pictures only grow | Open | P3 |

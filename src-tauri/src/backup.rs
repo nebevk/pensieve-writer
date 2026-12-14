@@ -55,7 +55,7 @@ pub fn write_backup(
     // The backup is written. Tidying the folder can fail (a file Drive holds open, say) and is tried again
     // with the next backup: it never makes this one count as failed (ARCH-16).
     remove_partial_backups(dir);
-    prune_old_backups(dir, &prefix);
+    prune_old_backups(dir, &prefix, &path);
     Ok(path.display().to_string())
 }
 
@@ -212,30 +212,32 @@ fn remove_partial_backups(dir: &Path) {
     }
 }
 
-/// Keeps the newest 20 backups with this prefix. One that can't be removed now is passed over, and goes
-/// with a later backup.
-fn prune_old_backups(dir: &Path, prefix: &str) {
+/// Keeps the newest 20 backups with this prefix, by their file times, and always `written`, the one just
+/// written: a clock set back (a laptop's flat battery, ARCH-27) makes it look the oldest. One that can't be
+/// removed now is passed over, and goes with a later backup.
+fn prune_old_backups(dir: &Path, prefix: &str, written: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
-    let mut files: Vec<_> = entries
+    let mut others: Vec<_> = entries
         .filter_map(Result::ok)
         .filter(|entry| {
             let name = entry.file_name();
             let name = name.to_string_lossy();
-            name.starts_with(prefix) && name.ends_with(".json")
+            name.starts_with(prefix) && name.ends_with(".json") && entry.path() != written
         })
         .collect();
 
-    files.sort_by_key(|entry| {
+    others.sort_by_key(|entry| {
         entry
             .metadata()
             .and_then(|meta| meta.modified())
             .ok()
     });
 
-    let extra = files.len().saturating_sub(KEEP);
-    for entry in files.into_iter().take(extra) {
+    // The one just written counts toward the 20.
+    let extra = (others.len() + 1).saturating_sub(KEEP);
+    for entry in others.into_iter().take(extra) {
         let _ = fs::remove_file(entry.path());
     }
 }
@@ -252,13 +254,31 @@ mod tests {
         dir
     }
 
-    /// An older backup of book "abc", from `day` days into 2023.
-    fn older(dir: &Path, day: u64) -> PathBuf {
+    /// A backup of book "abc" from `day` days into the year starting `year` seconds after 1970.
+    fn backup_on(dir: &Path, year: u64, day: u64) -> PathBuf {
         let path = dir.join(format!("pensieve-abc-{day:03}.json"));
         fs::write(&path, "{}").unwrap();
         let file = fs::OpenOptions::new().write(true).open(&path).unwrap();
-        file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_672_531_200 + day * 86_400)).unwrap();
+        file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(year + day * 86_400)).unwrap();
         path
+    }
+
+    /// An older backup of book "abc", from `day` days into 2023.
+    fn older(dir: &Path, day: u64) -> PathBuf {
+        backup_on(dir, 1_672_531_200, day)
+    }
+
+    #[test]
+    fn a_backup_written_while_the_clock_is_set_back_is_kept() {
+        let dir = folder("clock");
+        // Twenty backups from times the clock now puts in the future: the first days of 2100.
+        let later: Vec<_> = (0..20).map(|day| backup_on(&dir, 4_102_444_800, day)).collect();
+        let written = write_backup(dir.display().to_string(), "pensieve-abc-new.json".into(), "{\"naslov\":\"Čaša\"}".into(), Some("abc".into())).unwrap();
+        // The new one looks the oldest, and stays; the oldest of the others goes in its place.
+        assert_eq!(fs::read_to_string(&written).unwrap(), "{\"naslov\":\"Čaša\"}");
+        assert!(!later[0].exists());
+        assert!(later[1..].iter().all(|path| path.exists()));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

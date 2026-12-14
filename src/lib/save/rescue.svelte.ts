@@ -1,3 +1,4 @@
+import { waitedLess } from "$lib/clock";
 import { readBackupFile } from "$lib/storage/backup";
 import { backupFile, type BackupContent, type BackupWriting } from "$lib/storage/backupFile";
 import { unsavedNotesAndTasks, type Note, type Task } from "$lib/storage/organize";
@@ -65,7 +66,7 @@ export class Rescue {
 
   /** A save failed: a copy now, unless one was tried in the last ten seconds. */
   failed(): void {
-    if (Date.now() - this.#lastTry < AGAIN_MS) return;
+    if (waitedLess(this.#lastTry, AGAIN_MS)) return;
     void this.keep();
   }
 

@@ -272,6 +272,8 @@ design system said.
   asks what she wants back first and leads to Deleted, Earlier versions or the project's backups by date; a
   backup is shown writing by writing, and only the ones she ticks come back. Notes typed while a project
   switch runs can't be lost (ARCH-25), and a snapshot kept before a change stays at least a week (ARCH-26).
+  A clock set back (a flat battery) loses no backup or earlier version: the newest is always kept, and
+  Earlier versions lists them in the order they were made, the dates as the clock gave them (ARCH-27).
 - **21 Oct:** A version for friends, **Hushed Tales** (IMP-29): the same app with a name of its own, uplifting
   quotes about writing on Home instead of the Bible verses, a greeting without a name, and updates like Pensieve's
   from releases of its own.

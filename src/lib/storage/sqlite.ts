@@ -11,6 +11,7 @@ import type {
   WritingOutline,
 } from "$lib/model";
 import { firstChapters, newWritingChapters } from "$lib/chapters/welcome";
+import { waitedLess } from "$lib/clock";
 import { wordsFor } from "$lib/editor/counts";
 import { translate } from "$lib/i18n";
 import { t, ui } from "$lib/ui.svelte";
@@ -349,11 +350,10 @@ async function ensureSchema(db: Database): Promise<void> {
   await db.execute("UPDATE schema_version SET version = 4 WHERE id = 1 AND version < 4");
 }
 
+/** An hour since the last hourly version, or a last one the clock puts in the future (set back, ARCH-27). */
 export function shouldTakeSnapshot(latestCreatedAt: string | null, now: Date): boolean {
   if (!latestCreatedAt) return true;
-  const latest = Date.parse(latestCreatedAt);
-  if (Number.isNaN(latest)) return true;
-  return now.getTime() - latest >= 60 * 60 * 1000;
+  return !waitedLess(Date.parse(latestCreatedAt), 60 * 60 * 1000, now.getTime());
 }
 
 function localDay(iso: string): string {
@@ -476,12 +476,14 @@ async function writeWriting(db: Database, writing: Writing): Promise<void> {
   await maybeSnapshot(db, writing);
 }
 
+// Earlier versions are ordered by rowid, the order they were taken in, not by their time: a clock set back
+// (ARCH-27) would make the newest look the oldest, so it went the moment it was taken, and one was taken at every save.
 async function maybeSnapshot(db: Database, writing: Writing): Promise<void> {
   const now = new Date();
   const hourly = await db.select<{ created_at: string }[]>(
     `SELECT created_at FROM snapshots
      WHERE project_id = $1 AND kind = 'hourly'
-     ORDER BY created_at DESC LIMIT 1`,
+     ORDER BY rowid DESC LIMIT 1`,
     [writing.id],
   );
   if (shouldTakeSnapshot(hourly[0]?.created_at ?? null, now)) {
@@ -491,7 +493,7 @@ async function maybeSnapshot(db: Database, writing: Writing): Promise<void> {
   const daily = await db.select<{ created_at: string }[]>(
     `SELECT created_at FROM snapshots
      WHERE project_id = $1 AND kind = 'daily'
-     ORDER BY created_at DESC LIMIT 1`,
+     ORDER BY rowid DESC LIMIT 1`,
     [writing.id],
   );
   const latestDay = daily[0]?.created_at ? localDay(daily[0].created_at) : "";
@@ -519,7 +521,7 @@ async function insertSnapshot(db: Database, writing: Writing, kind: SnapshotKind
          AND id NOT IN (
            SELECT id FROM snapshots
            WHERE project_id = $1 AND kind = $2
-           ORDER BY created_at DESC
+           ORDER BY rowid DESC
            LIMIT $3
          )`,
       [writing.id, kind, kind === "daily" ? DAILY_LIMIT : HOURLY_LIMIT],
@@ -537,7 +539,7 @@ async function insertSnapshot(db: Database, writing: Writing, kind: SnapshotKind
        AND id NOT IN (
          SELECT id FROM snapshots
          WHERE project_id = $1 AND kind = $2
-         ORDER BY created_at DESC
+         ORDER BY rowid DESC
          LIMIT $3
        )
        AND (
@@ -545,7 +547,7 @@ async function insertSnapshot(db: Database, writing: Writing, kind: SnapshotKind
          OR id NOT IN (
            SELECT id FROM snapshots
            WHERE project_id = $1 AND kind = $2
-           ORDER BY created_at DESC
+           ORDER BY rowid DESC
            LIMIT $5
          )
        )`,
@@ -1375,9 +1377,10 @@ export const sqliteStorage = {
       const rows = await (
         await database()
       ).select<SnapshotRow[]>(
+        // The one taken last first, whatever the clock said then (ARCH-27).
         `SELECT id, project_id, created_at, kind FROM snapshots
          WHERE project_id = $1
-         ORDER BY created_at DESC`,
+         ORDER BY rowid DESC`,
         [writingId],
       );
       return rows.map(

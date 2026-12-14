@@ -1,5 +1,6 @@
 import { ALREADY_EXISTS, CHANGED_ELSEWHERE, MUST_BE_NEW, inFolder, writeFileTo } from "$lib/export/files";
 import { wordFileFor, wordLook } from "$lib/export/wordAssets";
+import { waitedLess } from "$lib/clock";
 import { isInside } from "$lib/chapters/library";
 import type { Shelf, Writing } from "$lib/model";
 import type { Prefs } from "$lib/prefs";
@@ -106,9 +107,9 @@ export class DriveBackup {
     const timer = window.setInterval(() => {
       const prefs = this.#host.prefs();
       if (!prefs.backupFolder || !this.#host.writing()) return;
-      const last = Date.parse(prefs.lastBackupAt);
-      if (!Number.isNaN(last) && Date.now() - last < 60 * 60 * 1000) return;
-      if (Date.now() - this.#failedAt < 15 * 60 * 1000) return;
+      // A last backup the clock puts in the future (set back, ARCH-27) is due now, not in years.
+      if (waitedLess(Date.parse(prefs.lastBackupAt), 60 * 60 * 1000)) return;
+      if (waitedLess(this.#failedAt, 15 * 60 * 1000)) return;
       this.run(false).catch(() => {
         // Shown in the window bar already.
         this.#failedAt = Date.now();

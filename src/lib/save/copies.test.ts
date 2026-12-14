@@ -84,6 +84,36 @@ describe("the automatic backup", () => {
     stop();
   });
 
+  it("with the clock set back, past her last backup, backs up at the next minute, then hourly from then (ARCH-27)", async () => {
+    const tries = vi.mocked(writeBackup);
+    tries.mockReset();
+    tries.mockResolvedValue({ path: "G:\\Moj Drive\\Pensieve\\pensieve-w.json", signature: "s", projectId: "p" });
+    vi.setSystemTime(new Date(2015, 0, 1, 9, 0));
+    let prefs = { backupFolder: "G:\\Moj Drive\\Pensieve", lastBackupAt: "2026-12-14T08:00:00.000Z", lastBackupError: "", backupSignatures: {} } as unknown as Prefs;
+    const backup = new DriveBackup({
+      writing: () => ({ id: "w" }) as Writing,
+      shelf: () => null,
+      prefs: () => prefs,
+      setPrefs: (patch) => {
+        prefs = { ...prefs, ...patch };
+      },
+      switching: () => false,
+      flush: async () => undefined,
+      libraryRoot: () => "",
+      say: () => undefined,
+      fail: () => undefined,
+    });
+    const stop = backup.start();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tries).toHaveBeenCalledTimes(1);
+    expect(prefs.lastBackupAt.startsWith("2015-01-01")).toBe(true);
+    await vi.advanceTimersByTimeAsync(59 * 60_000);
+    expect(tries).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tries).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it("remembers each project's last backup on its own, so going back and forth writes no copy of the same (ARCH-18)", async () => {
     const tries = vi.mocked(writeBackup);
     tries.mockReset();

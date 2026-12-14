@@ -247,6 +247,39 @@ describe("earlier versions", () => {
     expect((await readSnapshotChapters(manual.at(-1)!.id))[0].plainText).toBe("Shranjeno 4.");
   });
 
+  it("with the clock set back, are still taken, the newest stays, and it is listed first (ARCH-27)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = new Date(2026, 10, 1, 8, 0).getTime();
+    const hour = 60 * 60 * 1000;
+    vi.setSystemTime(start);
+    const { writing } = await openNew("Ura nazaj");
+    for (let days = 1; days <= 31; days += 1) {
+      vi.setSystemTime(start + days * 24 * hour);
+      await sqliteStorage.save(withText(writing, `Dan ${days}.`));
+    }
+    for (let hours = 1; hours <= 20; hours += 1) {
+      vi.setSystemTime(start + 31 * 24 * hour + hours * hour);
+      await sqliteStorage.save(withText(writing, `Ura ${hours}.`));
+    }
+    expect(await kinds(writing.id)).toEqual({ hourly: 48, daily: 30 });
+
+    // A flat battery: the laptop starts on 1 January 2015.
+    const back = new Date(2015, 0, 1, 9, 0).getTime();
+    vi.setSystemTime(back);
+    await sqliteStorage.save(withText(writing, "Po menjavi ure: čšž."));
+    // Within that hour and day, no more are taken.
+    vi.setSystemTime(back + 20 * 60 * 1000);
+    await sqliteStorage.save(withText(writing, "Še ista ura."));
+    expect(await kinds(writing.id)).toEqual({ hourly: 48, daily: 30 });
+
+    const list = await sqliteStorage.listSnapshots(writing.id);
+    const first = list.filter((item) => item.kind === "hourly")[0];
+    expect(first.createdAt).toBe(new Date(back).toISOString());
+    expect((await readSnapshotChapters(first.id))[0].plainText).toBe("Po menjavi ure: čšž.");
+    expect(list.filter((item) => item.kind === "daily")[0].createdAt).toBe(new Date(back).toISOString());
+    expect(list[0].createdAt).toBe(new Date(back).toISOString());
+  });
+
   it("restoring one keeps the text as it is first, and brings back notes the project no longer has", async () => {
     const { path, writing } = await openNew("Vrnitev");
     await withProjectDb(openProject(), (db) => writeNoteWith(db, note("Špela", "Glavna junakinja.", "2026-10-01T10:00:00.000Z")));
