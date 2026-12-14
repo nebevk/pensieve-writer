@@ -260,6 +260,10 @@ Coziness is the top product priority, within the performance budget in Section 5
 The owner's decisions that shaped the app, newest first. Each replaced what the original plan or the
 design system said.
 
+- **14 Dec:** Every delete asks first, also one that can be put back: a writing going to Deleted (from its
+  menu or the Delete key), a writing folder, a to-do, resetting the example books. The question says where the thing goes and how it comes
+  back; a chapter's names Earlier versions → Restore the whole book. Words, comments and footnotes deleted on
+  the page still go without a question, as in Word.
 - **21 Oct:** A version for friends, **Hushed Tales** (IMP-29): the same app with a name of its own, uplifting
   quotes about writing on Home instead of the Bible verses, a greeting without a name, and updates like Pensieve's
   from releases of its own.

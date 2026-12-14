@@ -505,13 +505,20 @@
     node.select();
   }
 
-  /** Asks before something that can't simply be put back. */
+  /** Asks before a delete, or anything else she may not have meant, at the click or the row. */
   function confirm(back: HTMLElement | null, at: { x: number; y: number }, question: string, label: string, run: () => void) {
     menu = {
       ...at,
       back,
       items: [{ text: question }, "rule", { label, danger: true, run }, { label: t("cancel"), run: () => undefined }],
     };
+  }
+
+  /** A writing goes to Deleted only once she said so, from its menu or the Delete key alike (owner, 14 December). */
+  function askToDeleteWriting(row: Row, back: HTMLElement | null, at: { x: number; y: number }) {
+    const id = row.id;
+    if (!id) return;
+    confirm(back, at, t("deleteWritingQuestion", { title: row.name }), t("delete"), () => actions.deleteWriting(id));
   }
 
   /**
@@ -582,7 +589,10 @@
         { label: t("newWritingTitle"), run: () => startNew("writing", row.key, folder) },
         "rule",
         { label: t("rename"), keys: "F2", run: () => startRename(row) },
-        { label: t("deleteFolder"), run: () => actions.deleteWritingFolder(folder) },
+        {
+          label: t("deleteFolder"),
+          run: () => confirm(back, at, t("deleteWritingFolderQuestion", { name: folder }), t("deleteFolder"), () => actions.deleteWritingFolder(folder)),
+        },
       ];
     }
     if (row.kind === "writing" && row.id) {
@@ -618,7 +628,7 @@
       if (folders.length > 0 || row.folder) items.push("rule");
       for (const name of folders) items.push({ label: t("moveTo", { name }), run: () => actions.moveWriting(id, name) });
       if (row.folder) items.push({ label: t("moveOutOfFolder"), run: () => actions.moveWriting(id, "") });
-      items.push("rule", { label: t("delete"), keys: "Del", danger: true, run: () => actions.deleteWriting(id) });
+      items.push("rule", { label: t("delete"), keys: "Del", danger: true, run: () => askToDeleteWriting(row, back, at) });
       return items;
     }
     if (row.kind === "notes") return [{ label: t("newNoteTitle"), run: () => startNew("note", "group:ideas", "", "ideas") }];
@@ -768,7 +778,8 @@
     if (row && event.key === "Delete") {
       if (row.kind === "writing" && row.id && !row.deleted && same(row.path ?? "", currentFile)) {
         event.preventDefault();
-        actions.deleteWriting(row.id);
+        const box = button.getBoundingClientRect();
+        askToDeleteWriting(row, button, { x: box.left + 24, y: box.bottom });
       } else if (row.kind === "note" && row.id) {
         event.preventDefault();
         const box = button.getBoundingClientRect();

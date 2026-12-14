@@ -150,8 +150,15 @@ await sleep(500);
 const again = await query(FIRST, `SELECT title, plain_text FROM chapters WHERE project_id = '${firstWriting[0][0]}' ORDER BY position`);
 check("split again: its chapters back, with their text", JSON.stringify(again?.map((row) => row[0])) === JSON.stringify(["Welcome", "Chapter 1"]) && String(again?.[1]?.[1]).includes("Second chapter text."), JSON.stringify(again));
 
-// Deleted, and put back.
+// Deleted, and put back; asked first (owner, 14 December).
 await menuOn("writing", "Untitled");
+await choose("Delete");
+await until(`!!document.querySelector(".tree-menu .question")`);
+check(
+  "deleting a writing asks first, and nothing goes before she answers",
+  (await menuItems())[0]?.startsWith("Delete “Untitled”? It goes to Deleted") && JSON.stringify(await query(FIRST, "SELECT COUNT(*) FROM projects WHERE deleted_at <> ''")) === "[[0]]",
+  JSON.stringify(await menuItems()),
+);
 await choose("Delete");
 await until(`!!(${rowSel("deleted", "Deleted")})`);
 check("a deleted writing goes to Deleted, not away", !(await page.run(`!!(${rowSel("writing", "Untitled")})`)) && JSON.stringify(await query(FIRST, "SELECT COUNT(*) FROM projects WHERE deleted_at <> ''")) === "[[1]]");
@@ -166,8 +173,13 @@ check("put back, it's with the others again", !(await page.run(`!!(${rowSel("del
 // Deleting the open writing: another opens first. And a writing deleted the moment it is clicked open: it
 // gives way too, so the page is never on a writing in Deleted.
 const isDeleted = async (name) => JSON.stringify(await query(FIRST, `SELECT deleted_at <> '' FROM projects WHERE title = '${name}'`)) === "[[1]]";
-const pressDelete = async (name, open = false) =>
-  (await reveal("writing", name), page.run(`(() => { const el = ${rowSel("writing", name)}; if (!el) return false; el.focus(); ${open ? "el.click();" : ""} el.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })); return true; })()`));
+// The Delete key asks too; she answers Delete at once.
+const pressDelete = async (name, open = false) => {
+  await reveal("writing", name);
+  await page.run(`(() => { const el = ${rowSel("writing", name)}; if (!el) return false; el.focus(); ${open ? "el.click();" : ""} el.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })); return true; })()`);
+  await until(`!!document.querySelector(".tree-menu .question")`);
+  return choose("Delete");
+};
 const putBack = async (name) => {
   if (!(await page.run(`!!(${rowSel("writing", name)})`))) await clickRow("deleted", "Deleted");
   await until(`!!(${rowSel("writing", name)})`);

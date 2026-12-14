@@ -31,6 +31,8 @@
   let editTitle = $state("");
   let editChapter = $state("");
   let editNote = $state("");
+  // A to-do is deleted only after she said so a second time (owner, 14 December).
+  let removeAsked = $state(false);
 
   const ordered = $derived([...chapters].sort((a, b) => a.position - b.position));
   const columns: { id: TodoState; key: UiKey }[] = [
@@ -112,6 +114,7 @@
   function beginEdit(card: (typeof cards)[number], event: MouseEvent) {
     event.stopPropagation();
     editing = `${card.kind}:${card.id}`;
+    removeAsked = false;
     editTitle = card.title;
     editChapter = card.chapterId;
     editNote = card.kind === "note" ? "" : card.noteId;
@@ -265,7 +268,18 @@
                     </select>
                   {/if}
                   <button type="submit">{t("save")}</button>
-                  <button type="button" onclick={() => void removeCard(card)}>{t("delete")}</button>
+                  {#if card.kind === "note"}
+                    <!-- A note only leaves the board; the note itself stays. -->
+                    <button type="button" onclick={() => void removeCard(card)}>{t("delete")}</button>
+                  {:else if removeAsked}
+                    <p class="ask" role="alert">{t("deleteTodoQuestion")}</p>
+                    <span class="ask-buttons">
+                      <button type="button" onclick={() => void removeCard(card)}>{t("delete")}</button>
+                      <button type="button" onclick={() => (removeAsked = false)}>{t("cancel")}</button>
+                    </span>
+                  {:else}
+                    <button type="button" onclick={() => (removeAsked = true)}>{t("delete")}</button>
+                  {/if}
                 </form>
               {/if}
             </article>
@@ -501,6 +515,15 @@
   .slip .edit button:hover {
     background: var(--pv-ink-tint);
     color: var(--pv-ink-tint-text);
+  }
+
+  .slip .edit .ask {
+    margin: 0.2rem 0 0;
+  }
+
+  .slip .edit .ask-buttons {
+    display: flex;
+    gap: 0.35rem;
   }
 
   .slip {

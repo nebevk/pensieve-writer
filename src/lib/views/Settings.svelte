@@ -127,6 +127,8 @@
   let joinAsked = $state(false);
   // Removing the kept copies asks first: they can't be brought back after that.
   let removeAsked = $state(false);
+  // Resetting an example book puts what she wrote in it into Deleted, so it asks first (owner, 14 December).
+  let resetAsked = $state<"examples" | "longBook" | null>(null);
 
   type Section = "General" | "Writing & goals" | "Appearance" | "Ambience" | "Backup & export" | "Language" | "Shortcuts";
 
@@ -262,6 +264,25 @@
     };
   });
 </script>
+
+<!-- The question under an example book's row before it is reset: what she wrote there goes to Deleted. -->
+{#snippet askReset(which: "examples" | "longBook", label: string, run: () => void)}
+  {#if resetAsked === which}
+    <div class="offer" role="alertdialog" aria-label={label}>
+      <p>{t("resetSampleQuestion")}</p>
+      <div class="actions">
+        <button
+          type="button"
+          onclick={() => {
+            resetAsked = null;
+            run();
+          }}>{label}</button
+        >
+        <button type="button" onclick={() => (resetAsked = null)}>{t("cancel")}</button>
+      </div>
+    </div>
+  {/if}
+{/snippet}
 
 <Modal title={t("settings")} {onClose}>
     <div class="body">
@@ -458,15 +479,21 @@
                 <span>{t("exampleBooks")}</span>
                 <span class="note">{t("exampleBooksHint")}</span>
               </span>
-              <button type="button" class="action" onclick={onAddExamples}>{examplesAdded ? t("resetExampleBooks") : t("addExampleBooks")}</button>
+              <button type="button" class="action" onclick={() => (examplesAdded ? (resetAsked = "examples") : onAddExamples())}>
+                {examplesAdded ? t("resetExampleBooks") : t("addExampleBooks")}
+              </button>
             </div>
+            {@render askReset("examples", t("resetExampleBooks"), onAddExamples)}
             <div class="row">
               <span class="what">
                 <span>{t("longBook")}</span>
                 <span class="note">{t("longBookHint")}</span>
               </span>
-              <button type="button" class="action" onclick={onAddLongBook}>{longBookAdded ? t("resetLongBook") : t("addLongBook")}</button>
+              <button type="button" class="action" onclick={() => (longBookAdded ? (resetAsked = "longBook") : onAddLongBook())}>
+                {longBookAdded ? t("resetLongBook") : t("addLongBook")}
+              </button>
             </div>
+            {@render askReset("longBook", t("resetLongBook"), onAddLongBook)}
             <!-- Which Pensieve this is; a newer one also shows in the window bar by itself. -->
             <div class="row last">
               <span class="what">

@@ -121,13 +121,19 @@ await page.key("Enter", "Enter", 13);
 check("a to-do is added beside the page", await until(`document.body.innerText.includes("Remove me on reset")`));
 await openSettings("General");
 await page.clickText(".window button", "Reset example books");
+// It asks first (owner, 14 December), and only the answer resets them.
+check("resetting asks first", await until(`(document.querySelector(".window .offer")?.innerText ?? "").includes("Anything you wrote in it goes")`, 20));
+const lantern = String.raw`sqlite:C:\Users\Eva\Documents\Pensieve\Examples\The Lantern series\pensieve.db`;
+const deletedIn = () => page.run(`(() => { const db = window.__PV_HARNESS__.books.get(${JSON.stringify(lantern)}); return db ? db.exec("SELECT COUNT(*) FROM projects WHERE deleted_at <> ''")[0].values[0][0] : -1; })()`);
+await sleep(500);
+check("and nothing is reset before she answers", (await deletedIn()) === 0, String(await deletedIn()));
+await page.clickText(".window .offer button", "Reset example books");
 check("example books are reset", await until(`document.body.innerText.includes("The example books are on Home.")`, 200));
 await closeSettings();
 await sleep(800);
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 // The writings as they were before the reset wait in the project's Deleted folder, to be put back.
-const lantern = String.raw`sqlite:C:\Users\Eva\Documents\Pensieve\Examples\The Lantern series\pensieve.db`;
-const kept = await page.run(`(() => { const db = window.__PV_HARNESS__.books.get(${JSON.stringify(lantern)}); return db ? db.exec("SELECT COUNT(*) FROM projects WHERE deleted_at <> ''")[0].values[0][0] : -1; })()`);
+const kept = await deletedIn();
 check("the writings before the reset are kept in Deleted", kept >= 2, String(kept));
 await page.clickText("[role=tab]", "Notes");
 await until(`!!document.querySelector(".search input")`);

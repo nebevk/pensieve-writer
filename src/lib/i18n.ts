@@ -133,7 +133,7 @@ const en = {
   earlierVersions: "Earlier versions",
   keepsOneChapter: "A writing keeps at least one chapter",
   deleteChapter: "Delete this chapter",
-  deleteQuestion: "Delete “{title}”?",
+  deleteQuestion: "Delete the chapter “{title}”? A snapshot of the book is kept first: Earlier versions → Restore the whole book brings it back.",
 
   // Writing page
   chapterText: "Chapter text",
@@ -377,6 +377,7 @@ const en = {
   chapter: "Chapter",
   enterToAdd: "Enter to add",
   todoTitle: "To-do title",
+  deleteTodoQuestion: "Delete this to-do?",
   note: "Note",
   noNote: "No note",
 
@@ -429,6 +430,8 @@ const en = {
     "Two projects in an Examples folder of your library: a novel and an article in one, a short-story collection in Slovenian in the other, with notes, to-dos and comments, to see how Pensieve fills up. Your own projects stay as they are. Once they're there, the button puts them back as they were written.",
   addExampleBooks: "Add example books",
   resetExampleBooks: "Reset example books",
+  resetSampleQuestion:
+    "Put it back as it was written? Anything you wrote in it goes: its writings to Deleted, where you can put them back, and its notes and to-dos into an earlier version of its first writing.",
   longBook: "Long test book",
   longBookHint: "About 150,000 words in 15 chapters, with notes and to-dos, to check that typing stays quick in a big book.",
   addLongBook: "Add the long test book",
@@ -666,6 +669,8 @@ const en = {
   deleteForGoodQuestion:
     "Delete “{title}” for good? Its chapters and earlier versions go too. Pensieve keeps one copy of it in its own folder, which Settings → Backup & export can bring back.",
   writingDeleted: "“{title}” is in Deleted, at the end of the project. You can put it back from there.",
+  deleteWritingQuestion: "Delete “{title}”? It goes to Deleted, at the end of the project, and you can put it back from there.",
+  deleteWritingFolderQuestion: "Delete the folder “{name}”? The writings in it stay in the project, out of folders.",
   elsewhere: "Elsewhere",
   moveIntoLibrary: "Move into the library",
   deleteProject: "Delete the project",
@@ -897,7 +902,7 @@ const sl: Record<UiKey, string> = {
   earlierVersions: "Prejšnje različice",
   keepsOneChapter: "Besedilo ima vedno vsaj eno poglavje",
   deleteChapter: "Izbriši to poglavje",
-  deleteQuestion: "Izbrišem »{title}«?",
+  deleteQuestion: "Izbrišem poglavje »{title}«? Najprej se shrani posnetek knjige: Prejšnje različice → Obnovi celo knjigo ga vrne.",
 
   chapterText: "Besedilo poglavja",
   opening: "Odpiranje …",
@@ -1136,6 +1141,7 @@ const sl: Record<UiKey, string> = {
   chapter: "Poglavje",
   enterToAdd: "Enter za dodajanje",
   todoTitle: "Naslov opravila",
+  deleteTodoQuestion: "Izbrišem to opravilo?",
   note: "Zapisek",
   noNote: "Brez zapiska",
 
@@ -1186,6 +1192,8 @@ const sl: Record<UiKey, string> = {
     "Dva projekta v mapi Primeri v vaši knjižnici: roman in članek v enem, zbirka kratkih zgodb v slovenščini v drugem, z zapiski, opravili in komentarji, da vidite, kako se Pensieve napolni. Vaši projekti ostanejo takšni, kot so. Ko jih že imate, jih gumb vrne v prvotno stanje.",
   addExampleBooks: "Dodaj primere knjig",
   resetExampleBooks: "Ponastavi primere knjig",
+  resetSampleQuestion:
+    "Vrnem v stanje, kakršno je bilo napisano? Kar ste napisali v njem, gre: besedila v mapo Izbrisano, od koder jih lahko vrnete, zapiski in opravila pa v prejšnjo različico njegovega prvega besedila.",
   longBook: "Dolga testna knjiga",
   longBookHint: "Približno 150.000 besed v 15 poglavjih, z zapiski in opravili, da preverite, ali pisanje v veliki knjigi ostane hitro.",
   addLongBook: "Dodaj dolgo testno knjigo",
@@ -1434,6 +1442,8 @@ const sl: Record<UiKey, string> = {
   deleteForGoodQuestion:
     "Za vedno izbrišem »{title}«? Z njim gredo tudi poglavja in prejšnje različice. Pensieve obdrži eno kopijo v svoji mapi, ki jo lahko vrnete v Nastavitvah → Varnostne kopije in izvoz.",
   writingDeleted: "»{title}« je v mapi Izbrisano, na koncu projekta. Od tam ga lahko vrnete.",
+  deleteWritingQuestion: "Izbrišem »{title}«? Gre v mapo Izbrisano na koncu projekta, od koder ga lahko vrnete.",
+  deleteWritingFolderQuestion: "Izbrišem mapo »{name}«? Besedila v njej ostanejo v projektu, zunaj map.",
   elsewhere: "Drugje",
   moveIntoLibrary: "Premakni v knjižnico",
   deleteProject: "Izbriši projekt",

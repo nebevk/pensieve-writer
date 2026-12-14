@@ -18,7 +18,7 @@ describe("interface language", () => {
   it("fills in values and writes numbers the local way", () => {
     expect(translate("en", "inTheBook", { n: 48930 })).toBe("48,930 in the book");
     expect(translate("sl", "inTheBook", { n: 48930 })).toBe("48.930 v knjigi");
-    expect(translate("sl", "deleteQuestion", { title: "Brod" })).toBe("Izbrišem »Brod«?");
+    expect(translate("sl", "deleteWritingFolderQuestion", { name: "Brod" })).toBe("Izbrišem mapo »Brod«? Besedila v njej ostanejo v projektu, zunaj map.");
   });
 
   it("uses the four Slovenian plural forms", () => {
