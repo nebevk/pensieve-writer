@@ -12,11 +12,14 @@ const asked: string[] = [];
 let files = new Map<string, BackupContent>();
 let kept: Record<string, KeptCopy[]> = {};
 let listFails = false;
+// The project's backups in the backup folder, as backup.rs lists them, by folder.
+let listed: Record<string, { path: string; savedAt: string; bytes: number }[]> = {};
 vi.mock("$lib/storage/backup", () => ({
   chooseBackupFile: async (folder = "", title = "Restore from a backup") => {
     asked.push(`${title} in ${folder || "anywhere"}`);
     return chosen;
   },
+  listBackups: async (folder: string, projectId: string) => (projectId === "moj-projekt" ? (listed[folder] ?? []) : []),
   readBackupFile: async (path: string) => {
     const backup = files.get(path);
     if (!backup) throw "Choose a Pensieve backup (.json) file.";
@@ -55,11 +58,14 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
   let shelf: Shelf | null;
   let restoreFails: string | null;
   let restores: InstanceType<typeof Restores>;
+  let folder: string;
 
   beforeEach(() => {
     chosen = null;
     asked.length = 0;
     files = new Map();
+    listed = {};
+    folder = "";
     kept = { deleted: [copy("Čarovnica 2026-10-15.json"), copy("Mlin 2026-10-16.json")], rescue: [{ ...copy("Reka.json"), path: `${RESCUE}\\Reka.json` }] };
     listFails = false;
     events = [];
@@ -69,20 +75,27 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     restores = new Restores({
       shelf: () => shelf,
       writing: () => writing,
+      writingWords: () => 0,
+      noteIds: () => [],
+      taskIds: () => [],
+      backupFolder: () => folder,
       restore: async (picked) => {
         if (restoreFails) throw new Error(restoreFails);
-        events.push(`restore ${picked.title}`);
+        events.push(`restore ${picked.title}: ${picked.writings.map((item) => item.title).join(", ")}`);
       },
       restored: () => events.push("restored"),
       say: (message) => events.push(`say: ${message}`),
     });
   });
 
-  it("a backup picked is asked about first: its project's name, when, and whether it is this project's", async () => {
+  it("a backup picked is shown first: its project's name, when, and whether it is this project's", async () => {
     chosen = "D:\\Drive\\pensieve-moj-2026.json";
     files.set(chosen, backup({}));
+    folder = "D:\\Drive";
     await restores.pick();
-    expect(asked).toEqual(["Restore from a backup in anywhere"]);
+    // The picker opens where the backups are.
+    expect(asked).toEqual(["Restore from a backup in D:\\Drive"]);
+    expect(restores.step).toBe("contents");
     expect(restores.offer()).toMatchObject({ title: "Zgodbe ob reki", otherBook: false });
     expect(restores.offer()?.savedAt).not.toBe("");
     // Another project's comes in beside; one writing is named as itself.
@@ -106,8 +119,8 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     files.set(chosen, backup({ rescue: true }));
     await restores.pick();
     await restores.restore();
-    expect(events).toEqual(["restore Zgodbe ob reki", "restored"]);
-    expect([restores.pending, kept.rescue]).toEqual([null, []]);
+    expect(events).toEqual(["restore Zgodbe ob reki: Čarovnica, Mlin", "restored"]);
+    expect([restores.pending, kept.rescue, restores.step]).toEqual([null, [], "closed"]);
     kept.rescue = [{ ...copy("Reka.json"), path: `${RESCUE}\\Reka.json` }];
     chosen = "D:\\Drive\\Reka.json";
     files.set(chosen, backup({ rescue: true }));
@@ -131,6 +144,38 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     await restores.bringBackKept();
     expect(asked).toEqual([`Bring back a kept copy in ${DELETED}`]);
     expect(restores.offer()?.title).toBe("Mlin");
+  });
+
+  it("the guide lists the project's backups, shows one, and restores only the writings ticked (owner, 14 December)", async () => {
+    restores.start();
+    expect(restores.step).toBe("what");
+    // No backup folder: nothing to list.
+    await restores.showBackups();
+    expect([restores.step, restores.backups]).toEqual(["backups", []]);
+    folder = "D:\\Drive";
+    const older = { path: "D:\\Drive\\pensieve-mojproje-2026-10-19T08-00-00.000Z.json", savedAt: "2026-10-19T08:00:00.000Z", bytes: 900 };
+    const newer = { path: "D:\\Drive\\pensieve-mojproje-2026-10-20T08-30-00.000Z.json", savedAt: "2026-10-20T08:30:00.000Z", bytes: 1000 };
+    listed[folder] = [newer, older];
+    await restores.showBackups();
+    expect(restores.backups).toEqual([newer, older]);
+    // Shown before anything happens: both writings, ticked, as the project hasn't them.
+    files.set(newer.path, backup({}));
+    await restores.choose(newer);
+    expect(restores.step).toBe("contents");
+    expect(restores.summary()?.rows.map((row) => [row.title, row.now])).toEqual([["Čarovnica", null], ["Mlin", null]]);
+    expect(restores.chosen).toHaveLength(2);
+    restores.toggle(restores.chosen[0]);
+    await restores.restore();
+    expect(events).toEqual(["restore Zgodbe ob reki: Mlin", "restored"]);
+    // Back goes a step at a time: a backup shown, to the list; the list, to the first question.
+    files.set(older.path, backup({}));
+    await restores.choose(older);
+    restores.back();
+    expect([restores.step, restores.pending]).toEqual(["backups", null]);
+    restores.back();
+    expect(restores.step).toBe("what");
+    restores.close();
+    expect(restores.step).toBe("closed");
   });
 
   it("counts the kept copies, removes them all after asking, and says so", async () => {

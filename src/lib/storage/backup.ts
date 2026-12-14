@@ -9,6 +9,7 @@ import {
   type BackupContent,
 } from "./backupFile";
 import { readWholeProject } from "./sqlite";
+import { savedFromName, type BackupEntry } from "$lib/save/restoreGuide";
 import { t } from "$lib/ui.svelte";
 
 export async function chooseProjectFile(): Promise<string | null> {
@@ -97,6 +98,12 @@ export async function writeBackup(folder: string, lastOf: (projectId: string) =>
     book: backupBookKey(project.id),
   });
   return { path, signature, projectId: project.id };
+}
+
+/** The open project's backups in a folder, newest first, read from their names (the restore guide's list). */
+export async function listBackups(folder: string, projectId: string): Promise<BackupEntry[]> {
+  const listed = await invoke<{ path: string; saved: string; bytes: number }[]>("list_backups", { folder, key: backupBookKey(projectId) });
+  return listed.map((entry) => ({ path: entry.path, savedAt: savedFromName(entry.saved), bytes: entry.bytes }));
 }
 
 /** One project's backups in the backup folder: how many, and the room they take (SV-15). */

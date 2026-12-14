@@ -182,10 +182,27 @@ await page.shoot(`${shots}backup-meter.png`, row);
 await closeWindow();
 await wipe("Spet vse izginilo.");
 await openSettingsAt("Backup & export");
-await answer(backupPath);
-await press(".window button", "Restore from a backup…");
-await until(`!!document.querySelector(".window .offer")`);
-await press(".window .offer button", "Restore");
+// The restore guide (owner, 14 December): what she wants back first, then the project's backups by date, then
+// what the one picked holds against the project now, before anything changes.
+await press(".window button", "Start…");
+await until(`!!document.querySelector(".window .guide .choice")`);
+const ways = await page.run(`[...document.querySelectorAll(".window .guide .choice .name")].map((el) => el.textContent.trim())`);
+check("the guide asks what she wants back: a deleted writing, a chapter as it was, or a backup", same(ways, ["A writing I deleted", "A chapter as it was earlier", "The project as it was in a backup"]), JSON.stringify(ways));
+await press(".window .guide button", "Show the backups");
+const listedBackups = () => page.run(`[...document.querySelectorAll(".window .guide .backup")].map((el) => el.textContent.trim())`);
+check("it lists the project's backups by day and time, without a file picker", await until(`document.querySelectorAll(".window .guide .backup").length === 1`), JSON.stringify(await listedBackups()));
+await page.shoot(`${shots}restore-guide-list.png`);
+await page.run(`document.querySelector(".window .guide .backup").click(), true`);
+await until(`!!document.querySelector(".window .guide .writings input")`);
+const shown = await page.run(`[...document.querySelectorAll(".window .guide .writings label")].map((el) => ({ title: el.querySelector(".title").textContent.trim(), change: el.querySelector(".change").textContent.trim(), ticked: el.querySelector("input").checked }))`);
+check(
+  "the backup shows its writing with its words then and now, ticked as it would change",
+  shown.length === 1 && shown[0].ticked && /^[\d,]+ words then, [\d,]+ words now$/.test(shown[0].change),
+  JSON.stringify(shown),
+);
+check("and nothing changed yet", !(await seen()).text.includes("žerjav"));
+await page.shoot(`${shots}restore-guide-contents.png`);
+await press(".window .guide button", "Restore 1 writing");
 await until(`(document.querySelector(".paper .ProseMirror")?.innerText ?? "").includes("žerjav")`);
 await closeWindow();
 await sleep(600);

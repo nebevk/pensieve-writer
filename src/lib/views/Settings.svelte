@@ -8,6 +8,8 @@
   import { LONG_PAGE_WORDS } from "$lib/chapters/page";
   import { goalFrom } from "$lib/editor/counts";
   import Modal from "./Modal.svelte";
+  import RestoreGuide from "./RestoreGuide.svelte";
+  import type { Restores } from "$lib/save/restores.svelte";
 
   let {
     prefs,
@@ -29,12 +31,11 @@
     onExportText,
     onCopyHtml,
     onPrint,
-    backupOffer = null,
-    onPickBackup,
-    onRestoreBackup,
-    onCancelBackup,
+    restores,
+    hasDeleted = false,
+    onShowDeleted,
+    onEarlierVersions,
     keptCount = 0,
-    onBringBackKept = () => {},
     onRemoveKept = () => {},
     bookTitle = "",
     onChooseWordFolder,
@@ -80,15 +81,16 @@
     onExportText: (kind: "markdown" | "plain") => void;
     onCopyHtml: () => void;
     onPrint: () => void;
-    /** A backup file the writer picked, waiting for them to confirm the restore. */
-    backupOffer?: { title: string; savedAt: string; otherBook: boolean } | null;
-    onPickBackup: () => void;
-    onRestoreBackup: () => void;
-    onCancelBackup: () => void;
+    /** The way back to earlier work: the restore guide, backups and kept copies (restores.svelte.ts). */
+    restores: Restores;
+    /** The open project has writings in its Deleted folder. */
+    hasDeleted?: boolean;
+    /** Settings closes, and the library shows the Deleted folder open. */
+    onShowDeleted: () => void;
+    /** Settings closes, and Earlier versions opens. */
+    onEarlierVersions: () => void;
     /** How many copies Pensieve keeps in its own folder: writings deleted for good, and rescue copies. */
     keptCount?: number;
-    /** Picks a kept copy, to restore it as a backup is. */
-    onBringBackKept?: () => void;
     onRemoveKept?: () => void;
     bookTitle?: string;
     onChooseWordFolder: () => void;
@@ -656,6 +658,25 @@
           <h2>{t("backup")}</h2>
           <p class="hint">{t("backupHint")}</p>
           <div class="rows">
+            <!-- The way back to earlier work, first (owner, 14 December): it asks what she wants back. -->
+            <div class="row stack">
+              <div class="row-head">
+                <span class="what">
+                  <span>{t("guideRow")}</span>
+                  <span class="note">{t("guideRowHint")}</span>
+                </span>
+                {#if restores.step === "closed"}
+                  <button type="button" class="action" onclick={() => restores.start()}>{t("guideStart")}</button>
+                {/if}
+              </div>
+              <RestoreGuide
+                {restores}
+                {hasDeleted}
+                hasBackupFolder={!!prefs.backupFolder}
+                {onShowDeleted}
+                {onEarlierVersions}
+              />
+            </div>
             <div class="row">
               <span class="what">
                 {#if projectTitle}<span>{projectTitle}</span>{/if}
@@ -687,23 +708,8 @@
               <div class="actions">
                 <button type="button" onclick={onChooseFolder}>{t("chooseFolder")}</button>
                 <button type="button" onclick={onBackup} disabled={!prefs.backupFolder}>{t("backUpNow")}</button>
-                <button type="button" onclick={onPickBackup}>{t("restoreFromBackup")}</button>
+                <button type="button" onclick={() => void restores.showBackups()}>{t("restoreFromBackup")}</button>
               </div>
-              {#if backupOffer}
-                <div class="offer" role="alertdialog" aria-label={t("restoreFromBackupLabel")}>
-                  <p>
-                    {t("restoreQuestion", { title: backupOffer.title, date: backupOffer.savedAt })}
-                    {#if backupOffer.otherBook}
-                      {t("otherBookBackup")}
-                    {/if}
-                  </p>
-                  <p class="hint">{t("restoreHint")}</p>
-                  <div class="actions">
-                    <button type="button" onclick={onRestoreBackup}>{t("restore")}</button>
-                    <button type="button" onclick={onCancelBackup}>{t("cancel")}</button>
-                  </div>
-                </div>
-              {/if}
             </div>
             <!-- What Pensieve keeps in its own folder (ARCH-1, ARCH-5); one brought back is restored as a backup is, above. -->
             <div class="row stack">
@@ -713,7 +719,7 @@
                 <span class="path" class:none={keptCount === 0}>{keptCount > 0 ? plural("keptCount", keptCount) : t("keptNone")}</span>
               </span>
               <div class="actions">
-                <button type="button" onclick={onBringBackKept}>{t("bringOneBack")}</button>
+                <button type="button" onclick={() => void restores.bringBackKept()}>{t("bringOneBack")}</button>
                 <button type="button" onclick={() => (removeAsked = true)} disabled={keptCount === 0}>{t("removeThem")}</button>
               </div>
               {#if removeAsked && keptCount > 0}
@@ -1242,6 +1248,14 @@
 
   .rows > .offer {
     margin: 2px 0 12px;
+  }
+
+  /* A stacked row's name and its one button, side by side as in a plain row. */
+  .row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
   }
 
   .number {

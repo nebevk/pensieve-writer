@@ -135,7 +135,7 @@ said), Not started, Dropped. IDs are fixed; code comments and the backlog refer 
 | SV-6 | Export to Word as the page looks (parts, chapters and subheadings as Heading 1, 2 and 3), and an optional Word copy in a chosen folder, kept up to date until it is changed in Word; changes made there come back with Bring back from Word (SV-8). Each writing has its own copy, named "Project - Writing" (just the writing when the two are the same); when another writing's copy has that name, two projects of the same name say, it is "… (2)", and keeps that name | M | Done |
 | SV-7 | PDF (printing from the Book view), Markdown and plain text | S | Done |
 | SV-8 | Import from Word, OpenDocument (.odt, as LibreOffice saves; owner, 14 October), text and Markdown, split into chapters at their headings or at lines such as "3. poglavje". An OpenDocument file is read as a Word file is: its title, headings, lists, quotes, footnotes, comments, tables, pictures, bold, italics and highlights, an index of contents left out. Markdown keeps its bold, italics, lists, quotes, links, pictures and footnotes; a blog post (front matter, or text before its first heading) stays one page. Text in Windows' old Central European code page reads with its č, š and ž. Word comes in where it acts (owner, 14 October), each window saying first what the documents hold: New project › From Word (CH-11); New writing from Word… (the library's + and the open project's menu) and a Word file's Import as a new writing in the library add them as writings of the open project; Bring back from Word… in a writing's menu replaces its chapters with a document's, its Word copy changed in Word say, after keeping an earlier version, a chapter of the same title keeping its place, notes and to-dos, and a one-page writing staying one page; documents dropped on Pensieve come in, on Home as a new project, elsewhere as writings of the open project, other files refused with a word. Settings only exports | S | Done |
-| SV-9 | Backups to a folder that Google Drive syncs, hourly, on close and as she leaves a project for another, and a restore from one (Section 7). Each project's last backup is remembered on its own, so a project unchanged since gets no second copy (ARCH-18, 16 October) | S | Done |
+| SV-9 | Backups to a folder that Google Drive syncs, hourly, on close and as she leaves a project for another, and a restore from one through Settings' guide, Get earlier work back, which lists the backups by date and shows what one holds before anything changes (Section 7; owner, 14 December). Each project's last backup is remembered on its own, so a project unchanged since gets no second copy (ARCH-18, 16 October) | S | Done |
 | SV-10 | EPUB export | C | Not started |
 | SV-11 | Copy as clean HTML for a blog, and a Markdown export | S | Done |
 | SV-12 | Backups straight to Google Drive through its API | C | Not started |
@@ -241,7 +241,12 @@ Coziness is the top product priority, within the performance budget in Section 5
   Pensieve writes a backup file of each project into a folder she picks inside Google Drive (Drive for
   desktop syncs it), hourly while open and on close, keeping each project's latest 20. One that failed is
   tried again a quarter of an hour later; one that was written never counts as failed because an older
-  one couldn't be tidied away. Settings → Backup & export restores from one.
+  one couldn't be tidied away. Settings → Backup & export restores from one through its guide, Get earlier
+  work back (14 December): it asks what she wants back and takes her there (a deleted writing: the library
+  with Deleted open; a chapter as it was: Earlier versions), or lists the project's backups by day and time,
+  read from their names, shows the one she picks writing by writing (its words then and now, ticked where
+  the restore would change it, with the notes and to-dos it would add) and restores only the ticked ones. A
+  file from elsewhere, and a kept copy, are shown the same way. Nothing changes before Restore.
 - **Kept copies:** apart from her projects, in Pensieve's own folder (`Kept copies` in its app data), a
   rescue copy of each project whose saves are failing (SV-13), and a copy of each writing deleted for good
   (SV-14). Both are backup files; a rescue copy's notes and to-dos replace older versions of themselves
@@ -263,7 +268,10 @@ design system said.
 - **14 Dec:** Every delete asks first, also one that can be put back: a writing going to Deleted (from its
   menu or the Delete key), a writing folder, a to-do, resetting the example books. The question says where the thing goes and how it comes
   back; a chapter's names Earlier versions → Restore the whole book. Words, comments and footnotes deleted on
-  the page still go without a question, as in Word.
+  the page still go without a question, as in Word. Restoring is a guide in Settings → Backup & export that
+  asks what she wants back first and leads to Deleted, Earlier versions or the project's backups by date; a
+  backup is shown writing by writing, and only the ones she ticks come back. Notes typed while a project
+  switch runs can't be lost (ARCH-25), and a snapshot kept before a change stays at least a week (ARCH-26).
 - **21 Oct:** A version for friends, **Hushed Tales** (IMP-29): the same app with a name of its own, uplifting
   quotes about writing on Home instead of the Bible verses, a greeting without a name, and updates like Pensieve's
   from releases of its own.

@@ -121,6 +121,35 @@ pub fn backup_usage(folder: String) -> Vec<BackupUsage> {
     usage.into_iter().map(|(_, project)| project).collect()
 }
 
+/// One backup of a project, as the restore guide lists it.
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct BackupEntry {
+    path: String,
+    /// When it was saved, from its name: 2026-10-20T09-30-00.000Z.
+    saved: String,
+    bytes: u64,
+}
+
+/// One project's backups in a folder, by the key in their names, the newest first: what the restore guide
+/// offers. Read from their names and sizes only, so a file Drive keeps online isn't fetched to be listed.
+#[tauri::command(async)]
+pub fn list_backups(folder: String, key: String) -> Vec<BackupEntry> {
+    let Ok(entries) = fs::read_dir(Path::new(&folder)) else {
+        return Vec::new();
+    };
+    let mut backups: Vec<BackupEntry> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let (found, saved) = backup_name(&name)?;
+            let meta = entry.metadata().ok()?;
+            (found == key && meta.is_file()).then(|| BackupEntry { path: entry.path().display().to_string(), saved, bytes: meta.len() })
+        })
+        .collect();
+    backups.sort_by(|a, b| b.saved.cmp(&a.saved));
+    backups
+}
+
 /// A backup's project key and when it was saved, from its name: `pensieve-<key>-<time>.json`, or
 /// `pensieve-<time>.json` from before projects had a key. Anything else isn't a backup.
 fn backup_name(name: &str) -> Option<(String, String)> {
@@ -274,6 +303,25 @@ mod tests {
             ]
         );
         assert!(backup_usage(dir.join("ni je").display().to_string()).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn lists_one_projects_backups_newest_first() {
+        let dir = folder("list");
+        let write = |name: &str| fs::write(dir.join(name), "{}").unwrap();
+        write("pensieve-ab12cd34-2026-10-19T10-00-00.000Z.json");
+        write("pensieve-ab12cd34-2026-10-20T09-30-00.000Z.json");
+        // Another project's, one cut short, and names that only look alike.
+        write("pensieve-12345678-2026-10-21T08-00-00.000Z.json");
+        write("pensieve-ab12cd34-2026-10-22T09-30-00.000Z.json.writing");
+        write("pensieve-ab12cd34-kopija.json");
+        let listed = list_backups(dir.display().to_string(), "ab12cd34".into());
+        let saved: Vec<_> = listed.iter().map(|entry| entry.saved.as_str()).collect();
+        assert_eq!(saved, ["2026-10-20T09-30-00.000Z", "2026-10-19T10-00-00.000Z"]);
+        assert_eq!(listed[0].path, dir.join("pensieve-ab12cd34-2026-10-20T09-30-00.000Z.json").display().to_string());
+        assert_eq!(listed[0].bytes, 2);
+        assert!(list_backups(dir.join("ni je").display().to_string(), "ab12cd34".into()).is_empty());
         fs::remove_dir_all(&dir).unwrap();
     }
 

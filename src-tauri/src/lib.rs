@@ -38,6 +38,7 @@ pub fn run() {
             backup::write_backup,
             backup::read_backup_file,
             backup::backup_usage,
+            backup::list_backups,
             export::write_document,
             kept::kept_copies_folder,
             kept::write_kept_copy,

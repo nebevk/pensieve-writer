@@ -1,17 +1,28 @@
 import type { Shelf, Writing } from "$lib/model";
-import { chooseBackupFile, readBackupFile } from "$lib/storage/backup";
+import { chooseBackupFile, listBackups, readBackupFile } from "$lib/storage/backup";
 import type { BackupContent } from "$lib/storage/backupFile";
 import { locale, t } from "$lib/ui.svelte";
 import { errorMessage } from "./autosave";
 import { keptCopiesFolder, listKeptCopies, removeKeptCopy } from "./kept";
+import { backupRows, changedRows, onlyChosen, type BackupEntry, type BackupRow } from "./restoreGuide";
 
 /** What Settings says of a backup picked to restore, before it is: its name, when it was made, and whether it comes in beside. */
 export type BackupOffer = { title: string; savedAt: string; otherBook: boolean };
+
+/** Where the restore guide is: closed, asking what she wants back, listing the project's backups, or showing one. */
+export type GuideStep = "closed" | "what" | "backups" | "contents";
 
 /** What Settings' backups and kept copies need from the page around them (+page.svelte), IMP-28. */
 export type RestoresHost = {
   shelf: () => Shelf | null;
   writing: () => Writing | null;
+  /** The open writing's words as they are on the page. */
+  writingWords: () => number;
+  /** The open project's notes and to-dos, by id: a backup brings back only those it lacks. */
+  noteIds: () => string[];
+  taskIds: () => string[];
+  /** The backup folder chosen in Settings; empty for none. */
+  backupFolder: () => string;
   /** Puts a backup, or a kept copy, back into the open project and opens what came back. */
   restore: (backup: BackupContent) => Promise<void>;
   /** A restore done: Settings closes, and the page shows what came back. */
@@ -21,15 +32,24 @@ export type RestoresHost = {
 };
 
 /**
- * Settings' backups and kept copies: a backup or a kept copy (ARCH-5) picked, asked about, then put back into the
- * open project; and the copies of writings deleted for good, counted and removed.
+ * Settings' way back to earlier work (owner, 14 December): a guide that asks what she wants back, and points to
+ * Deleted or Earlier versions, or lists the project's backups by date, shows what one holds against the project now,
+ * writing by writing, and restores the writings she ticks. A kept copy (ARCH-5) is shown and restored the same way.
+ * Also the copies of writings deleted for good, counted and removed.
  */
 export class Restores {
-  /** A backup picked to restore, asked about before it is. */
+  step = $state<GuideStep>("closed");
+  /** The open project's backups in the backup folder, newest first; null while they are read. */
+  backups = $state.raw<BackupEntry[] | null>(null);
+  /** A backup picked, shown before it is restored. */
   pending = $state.raw<BackupContent | null>(null);
+  /** The writings of the one shown that she ticked to restore. */
+  chosen = $state<string[]>([]);
+  /** A restore running: the guide's buttons wait. */
+  busy = $state(false);
   /** How many copies of writings deleted for good Pensieve keeps in its own folder. */
   keptCount = $state(0);
-  // Where the one asked about was picked, for a rescue copy restored that way.
+  // Where the one shown was picked, for a rescue copy restored that way.
   #pendingPath = "";
   #host: RestoresHost;
 
@@ -37,50 +57,111 @@ export class Restores {
     this.#host = host;
   }
 
-  async #pickWith(choose: () => Promise<string | null>) {
+  /** The guide opens on its first question. */
+  start() {
+    this.pending = null;
+    this.step = "what";
+  }
+
+  close() {
+    this.pending = null;
+    this.step = "closed";
+  }
+
+  /** Back one step: from a backup shown to the list, from the list to the first question. */
+  back() {
+    if (this.step === "contents" && this.backups !== null) this.step = "backups";
+    else this.step = "what";
+    this.pending = null;
+  }
+
+  /** The project's backups in the backup folder, newest first. */
+  async showBackups() {
+    this.pending = null;
+    this.backups = null;
+    this.step = "backups";
+    const folder = this.#host.backupFolder();
+    const shelf = this.#host.shelf();
     try {
-      const path = await choose();
-      if (path) this.pending = await readBackupFile(path);
-      this.#pendingPath = path ?? "";
+      this.backups = folder && shelf ? await listBackups(folder, shelf.projectId) : [];
+    } catch (error) {
+      this.backups = [];
+      this.#host.say(errorMessage(error));
+    }
+  }
+
+  async #show(path: string | null) {
+    if (!path) return;
+    try {
+      const backup = await readBackupFile(path);
+      this.pending = backup;
+      this.#pendingPath = path;
+      this.chosen = changedRows(this.summary()?.rows ?? []);
+      this.step = "contents";
     } catch (error) {
       this.#host.say(errorMessage(error));
     }
   }
 
-  /** Settings' Restore from a backup: one picked anywhere, to ask about. */
-  pick(): Promise<void> {
-    return this.#pickWith(() => chooseBackupFile());
+  /** One of the listed backups, shown before anything happens. */
+  choose(entry: BackupEntry): Promise<void> {
+    return this.#show(entry.path);
   }
 
-  /** Settings' Bring one back: a kept copy, picked in their folder, asked about as a backup is. */
-  bringBackKept(): Promise<void> {
-    return this.#pickWith(async () => chooseBackupFile(await keptCopiesFolder("deleted"), t("dialogKeptCopy")));
+  /** A backup file from anywhere (another computer, another project), picked where the backups are. */
+  async pick(): Promise<void> {
+    try {
+      await this.#show(await chooseBackupFile(this.#host.backupFolder()));
+    } catch (error) {
+      this.#host.say(errorMessage(error));
+    }
   }
 
-  cancel() {
-    this.pending = null;
+  /** Settings' Bring one back: a kept copy, picked in their folder, shown as a backup is. */
+  async bringBackKept(): Promise<void> {
+    this.backups = null;
+    try {
+      await this.#show(await chooseBackupFile(await keptCopiesFolder("deleted"), t("dialogKeptCopy")));
+    } catch (error) {
+      this.#host.say(errorMessage(error));
+    }
   }
 
-  /** The one asked about, put back. A rescue copy from Pensieve's own folder isn't offered again after. */
+  /** The one shown, writing by writing against the project now, and the notes and to-dos it would add. */
+  summary(): { rows: BackupRow[]; notes: number; tasks: number } | null {
+    const backup = this.pending;
+    if (!backup) return null;
+    const writing = this.#host.writing();
+    return backupRows(backup, this.#host.shelf(), this.#host.noteIds(), this.#host.taskIds(), writing ? { id: writing.id, words: this.#host.writingWords() } : null);
+  }
+
+  toggle(id: string) {
+    this.chosen = this.chosen.includes(id) ? this.chosen.filter((item) => item !== id) : [...this.chosen, id];
+  }
+
+  /** The writings ticked, put back; a rescue copy from Pensieve's own folder isn't offered again after. */
   async restore() {
     const backup = this.pending;
     const path = this.#pendingPath;
-    if (!backup) return;
-    this.pending = null;
+    if (!backup || this.busy) return;
+    this.busy = true;
     try {
-      await this.#host.restore(backup);
+      await this.#host.restore(onlyChosen(backup, this.chosen));
       if (backup.rescue && path) {
         const folder = (await keptCopiesFolder("rescue").catch(() => "")).toLowerCase();
         const name = path.split(/[\\/]/).pop() ?? "";
         if (folder && path.toLowerCase().startsWith(folder)) await removeKeptCopy("rescue", name).catch(() => undefined);
       }
+      this.close();
       this.#host.restored();
     } catch (error) {
       this.#host.say(errorMessage(error));
+    } finally {
+      this.busy = false;
     }
   }
 
-  /** What Settings asks of the one picked, or null when none is, or no writing is open. */
+  /** What the guide says of the one shown, or null when none is, or no writing is open. */
   offer(): BackupOffer | null {
     const backup = this.pending;
     if (!backup || !this.#host.writing()) return null;
@@ -89,8 +170,8 @@ export class Restores {
     const ids = new Set(shelf?.writings.map((item) => item.id) ?? []);
     return {
       // One writing (a copy of a writing deleted for good, say) is named as itself; a whole project by its name.
-      title: (backup.format === 2 && backup.writings.length > 1 ? backup.title : backup.writings[0]?.title) || t("untitled"),
-      savedAt: Number.isNaN(saved.getTime()) ? t("unknownDate") : saved.toLocaleString(locale()),
+      title: (backup.format === 2 && backup.writings.length > 1 ? backup.title : backup.writings[0]?.title) || backup.title || t("untitled"),
+      savedAt: Number.isNaN(saved.getTime()) ? t("unknownDate") : saved.toLocaleString(locale(), { dateStyle: "full", timeStyle: "short" }),
       // A backup of this project, or of a writing it has, puts things back; any other comes in beside them.
       otherBook: backup.format === 2 ? backup.projectId !== (shelf?.projectId ?? "") : !backup.writings.some((item) => ids.has(item.id)),
     };

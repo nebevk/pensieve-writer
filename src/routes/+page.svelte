@@ -43,7 +43,7 @@
   import { applyPage, chapterBreak, composePage, heldHeading, isLeadLine, leadLines, opensChapter, readPage, startsPart, withoutBreaks } from "$lib/chapters/page";
   import { summarize, summarizeOutline, summarizeProject } from "$lib/chapters/progress";
   import { defaultLibraryFolder, firstProject, folderNameProblem, folderOf, isInside, parentFolder, prefsAfterMove, prefsWithoutProject, projectFiles, projectFolders, projectName, rebasePath, type LibraryActions, type LibraryEntry, type LibraryView } from "$lib/chapters/library";
-  import { moveOpen } from "$lib/chapters/treeState.svelte";
+  import { moveOpen, setOpen } from "$lib/chapters/treeState.svelte";
   import { notesInChapter } from "$lib/chapters/mentions";
   import { panelNotes, panelOrder } from "$lib/views/panelNotes";
   import { isUntitled } from "$lib/i18n";
@@ -1484,6 +1484,10 @@
   const restores = new Restores({
     shelf: () => shelf,
     writing: () => writing,
+    writingWords: () => writingWords,
+    noteIds: () => notesStore.notes.map((note) => note.id),
+    taskIds: () => notesStore.tasks.map((task) => task.id),
+    backupFolder: () => prefs.backupFolder,
     restore: (backup) => restoreContent(backup),
     restored: () => {
       settingsOpen = false;
@@ -1491,6 +1495,15 @@
     },
     say: (message) => (backupMessage = message),
   });
+
+  /** From the restore guide: Settings closes, and the library beside the page shows the Deleted folder open. */
+  function showDeleted() {
+    settingsOpen = false;
+    view = "write";
+    collapsed = false;
+    prefs = { ...prefs, sidebarView: "library" };
+    setOpen("deleted", true);
+  }
 
   /** A rescue copy brought back (ARCH-1): into its project, after what is there now is kept in Earlier versions. */
   async function bringBackRescue(offer: RescueOffer) {
@@ -2855,12 +2868,15 @@
       onExportText={(kind) => void exporter.text(kind)}
       onCopyHtml={() => void exporter.copyHtml()}
       onPrint={() => void printBook()}
-      backupOffer={restores.offer()}
-      onPickBackup={() => void restores.pick()}
-      onRestoreBackup={() => void restores.restore()}
-      onCancelBackup={() => restores.cancel()}
+      {restores}
+      hasDeleted={!!shelf?.writings.some((item) => item.deletedAt)}
+      onShowDeleted={showDeleted}
+      onEarlierVersions={() => {
+        settingsOpen = false;
+        view = "write";
+        void versions.show();
+      }}
       keptCount={restores.keptCount}
-      onBringBackKept={() => void restores.bringBackKept()}
       onRemoveKept={() => void restores.removeKept()}
       bookTitle={writing.title}
       onAddExamples={() => void samples.addExamples()}

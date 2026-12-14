@@ -88,8 +88,13 @@ check("Settings counts the kept copies", await until(`(document.querySelector(".
 const copyPath = await page.run(`window.__PV_HARNESS__.keptCopies && "C:\\\\Users\\\\Eva\\\\AppData\\\\Roaming\\\\com.pensieve.app\\\\Kept copies\\\\Deleted writings\\\\" + ${KEPT}[0][0].slice("deleted/".length)`);
 await page.run(`(window.__PV_HARNESS__.dialogAnswers = [${JSON.stringify(copyPath)}])`);
 await page.clickText(".window button", "Bring one back…");
-check("bringing one back asks as a restore does, by the writing's name", await until(`(document.querySelector(".window .offer")?.innerText ?? "").includes("Restore “Stara zgodba”")`, 40), await page.run(`document.querySelector(".window .offer")?.innerText ?? ""`));
-await page.clickText(".window .offer button", "Restore");
+// Shown in the restore guide as a backup is (owner, 14 December): by the writing's name, as one the project hasn't now.
+check(
+  "bringing one back shows it as a restore does, by the writing's name, ticked to come back",
+  await until(`(document.querySelector(".window .guide")?.innerText ?? "").includes("“Stara zgodba”, as it was") && !!document.querySelector(".window .guide .writings input:checked")`, 40),
+  await page.run(`document.querySelector(".window .guide")?.innerText ?? ""`),
+);
+await page.clickText(".window .guide button", "Restore 1 writing");
 check("the writing is back in the project, out of Deleted", await until(`(${DB}.exec("SELECT deleted_at FROM projects WHERE id = 'stara'")[0]?.values ?? []).length === 1`, 60), JSON.stringify(await query("SELECT title, deleted_at FROM projects")));
 check("with its words", JSON.stringify(await query("SELECT plain_text FROM chapters WHERE project_id = 'stara'")).includes("Čaša, šola, žaba."));
 

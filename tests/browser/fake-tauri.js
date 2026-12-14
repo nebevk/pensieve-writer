@@ -450,6 +450,19 @@
         }
         return [...projects.values()].sort((a, b) => (a.saved < b.saved ? 1 : -1)).map(({ saved, ...rest }) => rest);
       }
+      case "list_backups": {
+        // backup.rs list_backups: one project's backups in the folder, by the key in their names, newest first.
+        const folder = lower(String(args.folder).replace(/[\\/]+$/, ""));
+        const found = [];
+        for (const file of files.values()) {
+          const at = file.path.lastIndexOf("\\");
+          if (lower(file.path.slice(0, at)) !== folder) continue;
+          const match = /^pensieve-(?:([A-Za-z0-9]{1,32})-)?(\d{4}-\d{2}-\d{2}T.*)\.json$/.exec(file.path.slice(at + 1));
+          if (!match || (match[1] ?? "") !== args.key) continue;
+          found.push({ path: file.path, saved: match[2], bytes: atob(file.base64).length });
+        }
+        return found.sort((a, b) => (a.saved < b.saved ? 1 : -1));
+      }
       case "kept_copies_folder":
         return keptFolder(args.kind);
       case "write_kept_copy": {
