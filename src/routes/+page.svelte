@@ -459,25 +459,35 @@
         unlistenClose = await win.onCloseRequested(async (event) => {
           // Held here every time: for a handler that doesn't, Tauri destroys the window, mid-save (a double click on ✕).
           event.preventDefault();
+          // Her words and notes saved as they are now; what went wrong, if anything did.
+          const saveLastWords = async () => {
+            let failure: unknown = null;
+            await flushNoteSave().catch((error: unknown) => (failure ??= error));
+            await autosave.flush().catch((error: unknown) => (failure ??= error));
+            return failure;
+          };
+          // Her last words couldn't be saved: a rescue copy of them now, and she is asked once (ARCH-1).
+          const askAboutTrouble = async (failure: unknown) => {
+            saveTrouble = { kept: await rescue.keep(), message: errorMessage(failure) };
+            await SaveTroublePart.load().catch(() => undefined);
+            // Closed from the taskbar while minimised, the question would wait unseen.
+            await win.unminimize().catch(() => undefined);
+            await win.setFocus().catch(() => undefined);
+            closing = false;
+            wordsSaved = false;
+          };
           if (closing) {
             // Asked again while closing: once her words are saved, the window goes without waiting for the backup
-            // and the Word copy; before that, it waits.
-            if (wordsSaved) await win.destroy().catch(() => undefined);
+            // and the Word copy; before that, it waits. The page stays open meanwhile, so what she typed since is
+            // saved first (14 December).
+            if (wordsSaved && !(await saveLastWords())) await win.destroy().catch(() => undefined);
             return;
           }
           closing = true;
           try {
-            let failure: unknown = null;
-            await flushNoteSave().catch((error: unknown) => (failure ??= error));
-            await autosave.flush().catch((error: unknown) => (failure ??= error));
+            const failure = await saveLastWords();
             if (failure) {
-              // Her last words couldn't be saved: a rescue copy of them now, and she is asked once (ARCH-1).
-              saveTrouble = { kept: await rescue.keep(), message: errorMessage(failure) };
-              await SaveTroublePart.load().catch(() => undefined);
-              // Closed from the taskbar while minimised, the question would wait unseen.
-              await win.unminimize().catch(() => undefined);
-              await win.setFocus().catch(() => undefined);
-              closing = false;
+              await askAboutTrouble(failure);
               return;
             }
             await flushPrefs();
@@ -489,6 +499,12 @@
             }
             // Never throws; a problem is shown in Settings next time.
             await wordCopy.update();
+            // The backup can take seconds on the laptop, and the page stays open: words typed meanwhile go in too.
+            const late = await saveLastWords();
+            if (late) {
+              await askAboutTrouble(late);
+              return;
+            }
             await win.destroy();
           } catch {
             closing = false;
@@ -1355,6 +1371,9 @@
 
   async function deleteChapter(id: string) {
     if (!writing || writing.chapters.length < 2) return;
+    // The page's last words, not yet saved, go into the snapshot too.
+    captureEditor();
+    if (!writing) return;
     try {
       await keepSnapshot(writing);
     } catch (error) {
