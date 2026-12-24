@@ -91,7 +91,6 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 | ID | What | Status | Pri |
 |----|------|--------|-----|
 | **ARCH-31** Backups leave things out | A backup holds neither her personal dictionary nor where her ideas lie on the map (`readWholeProject`), so a project brought back on a new computer has lost both | Open | P2 |
-| **ARCH-32** Within the hour | Text written and wiped in one sitting, less than an hour after the last earlier version, is in none; Ctrl+Z has it only until she leaves the chapter (IMP-96). Fix: keep one too before a save that takes away much of a chapter | Open | P2 |
 | **ARCH-33** Updating | The page is closed for the whole download, with no cancel and no time limit (`updates.svelte.ts`; read). Fix: download first, close the page only to install | Open | P2 |
 | **ARCH-34** The release script | A file changed while `release.mjs` builds can end up in the signed installer without being in the tag (read). Fix: build from a clean copy of the commit, or stop when the files changed; run `cargo test` as well | Open | P2 |
 | **ARCH-35** A % in a project's name | The file's path goes into `sqlite:…` as it is, where %-codes are decoded, so a name such as "100%25" opens another file (read). Fix: write % as %25 in the three places that make the address | Open | P3 |

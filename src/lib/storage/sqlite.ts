@@ -16,6 +16,7 @@ import { wordsFor } from "$lib/editor/counts";
 import { translate } from "$lib/i18n";
 import { t, ui } from "$lib/ui.svelte";
 import type { Note, Task } from "./organize";
+import { runsIn, takenAway } from "./lostText";
 import { shownJson, storedJson } from "./pictures";
 import { readNotesWith, readTasksWith, writeNoteWith, writeTaskWith } from "./noteRows";
 import {
@@ -49,6 +50,9 @@ const MANUAL_LIMIT = 20;
 /** How long a snapshot kept before a change stays, however many come after it (ARCH-26). */
 const KEPT_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const KEPT_CEILING = 200;
+/** Words a save may take away as ordinary editing, and how many gone since the newest version are kept in one more (ARCH-32). */
+const EDITED_WORDS = 8;
+const MUCH_TEXT = 40;
 // Chapters written in one statement: thirteen values each, far inside what SQLite binds to one statement.
 const CHAPTERS_PER_WRITE = 400;
 
@@ -121,6 +125,8 @@ let writeChain: Promise<unknown> = Promise.resolve();
 let openProjectId = "";
 /** The writings saved since the open file was opened: the first save of each keeps what it found (keepWrittenOver). */
 const savedSinceOpen = new Set<string>();
+/** What saves took away from each writing since its newest version (takesMuchAway). */
+const goneSinceVersion = new Map<string, Set<string>>();
 
 function enqueue<T>(work: () => Promise<T>): Promise<T> {
   const run = writeChain.then(work, work);
@@ -400,7 +406,7 @@ async function writeWriting(db: Database, writing: Writing): Promise<void> {
   if (elsewhere.length > 0) throw new Error(t("errChapterInOtherWriting"));
 
   // An earlier version that can't be kept never holds back her words: they go in, and then the save says why.
-  const unkept = await keepWrittenOver(db, writing.id).then(
+  const unkept = await keepWrittenOver(db, writing).then(
     () => null,
     (error: unknown) => ({ error }),
   );
@@ -502,12 +508,14 @@ async function writeWriting(db: Database, writing: Writing): Promise<void> {
  * Before a save writes over a writing, keeps it as the file has it, when an hourly or daily version is due. The text
  * written over is kept, not the new text: an hour's work she then wipes by mistake, in the very save that takes the
  * version, is in it. The first save after the project opened keeps what it found within the hour too, as Ctrl+Z
- * can't reach back past a close. Text that a version already holds isn't kept again as an hourly one.
+ * can't reach back past a close. Text that a version already holds isn't kept again as an hourly one. When none is
+ * due, a save that takes much new text away keeps one too, so an hour's work wiped within the hour is never in none.
  *
  * Versions are ordered by rowid, the order they were taken in, not by their time: a clock set back (ARCH-27) would
  * make the newest look the oldest, so it went the moment it was taken, and one was taken at every save.
  */
-async function keepWrittenOver(db: Database, writingId: string): Promise<void> {
+async function keepWrittenOver(db: Database, writing: Writing): Promise<void> {
+  const writingId = writing.id;
   const row = await readWritingRow(db, writingId);
   if (!row) return;
   const versions = await db.select<{ kind: string; created_at: string }[]>(
@@ -520,14 +528,55 @@ async function keepWrittenOver(db: Database, writingId: string): Promise<void> {
   const kept = versions.length > 0 && versions[0].created_at > row.updated_at;
   if (!kept && (!savedSinceOpen.has(writingId) || shouldTakeSnapshot(last("hourly"), now))) due.push("hourly");
   if (localDay(last("daily") ?? "") !== localDay(now.toISOString())) due.push("daily");
+  if (!kept && due.length === 0 && (await takesMuchAway(db, writing))) due.push("removed");
   if (due.length === 0) return;
   const written = await readWriting(db, writingId);
   if (!written || written.chapters.length === 0) return;
   for (const kind of due) await insertSnapshot(db, written, kind);
 }
 
+/**
+ * Whether this save, with those since the newest version, takes away much text that version doesn't have: a page
+ * wiped by mistake, or deleted bit by bit (ARCH-32). Only the chapters that changed are read.
+ */
+async function takesMuchAway(db: Database, writing: Writing): Promise<boolean> {
+  const inFile = await db.select<{ id: string; updated_at: string }[]>(
+    `SELECT id, updated_at FROM chapters WHERE project_id = $1`,
+    [writing.id],
+  );
+  const savedAt = new Map(inFile.map((row) => [row.id, row.updated_at]));
+  const nowAt = new Map(writing.chapters.map((chapter) => [chapter.id, chapter.updatedAt]));
+  const changed = inFile.filter((row) => nowAt.get(row.id) !== row.updated_at).map((row) => row.id);
+  if (changed.length === 0) return false;
+  const before = await db.select<{ plain_text: string }[]>(
+    `SELECT plain_text FROM chapters WHERE id IN (${changed.map((_, index) => `$${index + 1}`).join(", ")})`,
+    changed,
+  );
+  const after = writing.chapters.filter((chapter) => savedAt.get(chapter.id) !== chapter.updatedAt);
+  const taken = takenAway(before.map((row) => row.plain_text), after.map((chapter) => chapter.plainText));
+  if (taken.size < EDITED_WORDS) return false;
+  const gone = goneSinceVersion.get(writing.id) ?? new Set<string>();
+  for (const run of taken) gone.add(run);
+  goneSinceVersion.set(writing.id, gone);
+  if (gone.size < MUCH_TEXT) return false;
+
+  // Enough went to look closer: what the newest version has isn't lost, nor what is on the page again (cut, then pasted).
+  const newest = await db.select<{ id: string }[]>(
+    `SELECT id FROM snapshots WHERE project_id = $1 ORDER BY rowid DESC LIMIT 1`,
+    [writing.id],
+  );
+  const held = writing.chapters.map((chapter) => chapter.plainText);
+  if (newest.length > 0) {
+    const { payload } = await readSnapshotPayload(db, newest[0].id);
+    held.push(...payload.chapters.map((chapter) => normalizeChapter(chapter).plainText));
+  }
+  for (const run of runsIn(held)) gone.delete(run);
+  return gone.size >= MUCH_TEXT;
+}
+
 /** Earlier versions belong to a writing; each also keeps the project's notes and to-dos as they were. */
 async function insertSnapshot(db: Database, writing: Writing, kind: SnapshotKind): Promise<void> {
+  goneSinceVersion.delete(writing.id);
   const notes = await readNotesWith(db);
   const tasks = await readTasksWith(db);
   // An earlier version names its pictures too, so each is kept once however many versions hold it (IMP-6).
@@ -537,7 +586,7 @@ async function insertSnapshot(db: Database, writing: Writing, kind: SnapshotKind
      VALUES ($1, $2, $3, $4, $5)`,
     [crypto.randomUUID(), writing.id, new Date().toISOString(), kind, payload],
   );
-  if (kind === "hourly" || kind === "daily") {
+  if (kind === "hourly" || kind === "daily" || kind === "removed") {
     await db.execute(
       `DELETE FROM snapshots
        WHERE project_id = $1
@@ -1134,6 +1183,7 @@ export function switchProjectFile(absolutePath: string): Promise<void> {
     reopening = false;
     openProjectId = "";
     savedSinceOpen.clear();
+    goneSinceVersion.clear();
     await database();
   });
 }
@@ -1448,7 +1498,7 @@ export const sqliteStorage = {
           writingId: row.project_id,
           createdAt: row.created_at,
           kind:
-            row.kind === "daily" || row.kind === "manual" || row.kind === "before-restore"
+            row.kind === "daily" || row.kind === "manual" || row.kind === "before-restore" || row.kind === "removed"
               ? row.kind
               : "hourly",
         }),

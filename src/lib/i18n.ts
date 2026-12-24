@@ -305,6 +305,7 @@ const en = {
   snapshotDaily: "Daily",
   snapshotKept: "Kept",
   snapshotBeforeRestore: "Before restore",
+  snapshotRemoved: "Before deletion",
   homeLoadFailed: "Could not load the home view",
 
   // How long ago
@@ -1106,6 +1107,7 @@ const sl: Record<UiKey, string> = {
   snapshotDaily: "Dnevni",
   snapshotKept: "Ohranjeni",
   snapshotBeforeRestore: "Pred obnovitvijo",
+  snapshotRemoved: "Pred izbrisom",
   homeLoadFailed: "Domače strani ni bilo mogoče naložiti",
 
   justNow: "pravkar",

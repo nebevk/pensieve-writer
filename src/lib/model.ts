@@ -87,7 +87,7 @@ export type SnapshotInfo = {
   id: string;
   writingId: string;
   createdAt: string;
-  kind: "hourly" | "daily" | "manual" | "before-restore";
+  kind: "hourly" | "daily" | "manual" | "before-restore" | "removed";
 };
 
 export function effectiveLanguage(writing: Pick<Writing, "language">, chapter: Chapter | null): WritingLanguage {

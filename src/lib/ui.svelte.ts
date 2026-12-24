@@ -37,7 +37,8 @@ const SNAPSHOT_KINDS: Record<string, UiKey> = {
   daily: "snapshotDaily",
   manual: "snapshotKept",
   "before-restore": "snapshotBeforeRestore",
+  removed: "snapshotRemoved",
 };
 
-/** "Hourly", "Daily", "Kept" or "Before restore". */
+/** "Hourly", "Daily", "Kept", "Before restore" or "Before deletion". */
 export const snapshotName = (kind: string) => t(SNAPSHOT_KINDS[kind] ?? "snapshotHourly");

@@ -310,6 +310,62 @@ describe("earlier versions", () => {
     expect(await kinds(writing.id)).toEqual({ hourly: 2, daily: 1, manual: 1 });
   });
 
+  it("a save that takes much new text away keeps it first, within the hour too (ARCH-32)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let at = new Date(2026, 11, 24, 18, 0).getTime();
+    const later = (minutes: number) => vi.setSystemTime((at += minutes * 60 * 1000));
+    vi.setSystemTime(at);
+    const words = (name: string, count: number) => Array.from({ length: count }, (_, index) => `${name}${index}`).join(" ");
+    const { path, writing } = await openNew("V eni uri");
+    const save = async (text: string) => {
+      later(0.1);
+      await sqliteStorage.save(withText(writing, text));
+    };
+    const removed = async () => {
+      const list = (await sqliteStorage.listSnapshots(writing.id)).filter((item) => item.kind === "removed");
+      return Promise.all(list.map(async (item) => (await readSnapshotChapters(item.id))[0].plainText));
+    };
+
+    // Half an hour of ordinary writing and mending, and taking a sentence or two out: none.
+    const first = `${words("čaj", 120)}\n${words("žar", 80)}`;
+    await save(words("čaj", 60));
+    await save(first);
+    await save(first.replace("čaj50", "skodelica"));
+    await save(first);
+    expect(await removed()).toEqual([]);
+
+    // Everything selected by mistake, and a letter typed: what was there is kept, once.
+    await save("x");
+    expect(await removed()).toEqual([first]);
+    expect(textIn(path)).toEqual(["x"]);
+    await save("xy");
+    expect(await removed()).toHaveLength(1);
+
+    // Put back and wiped again: a version has it already.
+    await save(first);
+    await save("");
+    expect(await removed()).toHaveLength(1);
+
+    // New text deleted bit by bit, a line at a time: one version, with all but the first lines that went.
+    const lines = Array.from({ length: 30 }, (_, index) => words(`vrstica${index}-`, 12));
+    await save(lines.join("\n"));
+    for (let left = 29; left >= 0; left -= 1) await save(lines.slice(0, left).join("\n"));
+    const kept = await removed();
+    expect(kept).toHaveLength(2);
+    expect(kept[0].split("\n").length).toBeGreaterThanOrEqual(26);
+
+    // Cut in one place and pasted in another: nothing went.
+    const moved = [words("sejem", 30), words("sova", 30), words("suša", 30), words("sneg", 30)];
+    await save(moved.join("\n"));
+    await save([moved[3], moved[0], moved[1], moved[2]].join("\n"));
+    await save(moved.slice(1).join("\n"));
+    await save(moved.join("\n"));
+    await save([moved[0], moved[2], moved[3]].join("\n"));
+    await save(moved.join("\n"));
+    await save(`${moved.join("\n")} konec`);
+    expect(await removed()).toHaveLength(2);
+  });
+
   it("one that can't be kept never holds back her words, and is taken at the next save", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const start = new Date(2026, 11, 23, 18, 0).getTime();
