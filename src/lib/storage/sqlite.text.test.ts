@@ -7,6 +7,7 @@ import type { Chapter, Writing } from "$lib/model";
 import { translate } from "$lib/i18n";
 import type { BackupContent } from "./backupFile";
 import type { Note } from "./organize";
+import { writingText } from "./restore";
 import { writeNoteWith } from "./noteRows";
 import { standIn } from "./sqlStandIn";
 import {
@@ -17,7 +18,9 @@ import {
   moveProjectFile,
   openProject,
   openShelf,
+  readProjectText,
   readSnapshotChapters,
+  readWritingTexts,
   restoreFromBackup,
   sqliteStorage,
   switchProjectFile,
@@ -217,8 +220,8 @@ describe("earlier versions", () => {
     }
     const hourly = (await sqliteStorage.listSnapshots(writing.id)).filter((snapshot) => snapshot.kind === "hourly");
     expect(hourly).toHaveLength(48);
-    // The newest are kept: the last holds the last save's words.
-    expect((await readSnapshotChapters(hourly[0].id))[0].plainText).toBe("Ura 50: čšž.");
+    // The newest are kept: the last holds what the last save wrote over.
+    expect((await readSnapshotChapters(hourly[0].id))[0].plainText).toBe("Ura 49: čšž.");
     expect(hourly.at(-1)?.createdAt).toBe(new Date(start + 3 * hour).toISOString());
 
     for (let days = 3; days <= 40; days += 1) {
@@ -227,7 +230,7 @@ describe("earlier versions", () => {
     }
     const daily = (await sqliteStorage.listSnapshots(writing.id)).filter((snapshot) => snapshot.kind === "daily");
     expect(daily).toHaveLength(30);
-    expect((await readSnapshotChapters(daily[0].id))[0].plainText).toBe("Dan 40.");
+    expect((await readSnapshotChapters(daily[0].id))[0].plainText).toBe("Dan 39.");
 
     for (let kept = 1; kept <= 22; kept += 1) {
       vi.setSystemTime(start + 41 * 24 * hour + kept * 1000);
@@ -245,6 +248,80 @@ describe("earlier versions", () => {
     const manual = (await sqliteStorage.listSnapshots(writing.id)).filter((item) => item.kind === "manual");
     expect((await readSnapshotChapters(manual[0].id))[0].plainText).toBe("Teden pozneje.");
     expect((await readSnapshotChapters(manual.at(-1)!.id))[0].plainText).toBe("Shranjeno 4.");
+  });
+
+  it("keep what a save writes over, not what it writes: an hour's work wiped by mistake is in one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = new Date(2026, 11, 23, 18, 0).getTime();
+    const minute = 60 * 1000;
+    vi.setSystemTime(start);
+    const { path, writing } = await openNew("Prepisano");
+    vi.setSystemTime(start + 55 * minute);
+    await sqliteStorage.save(withText(writing, "Petinpetdeset minut dela: čšž."));
+    // Closed. The next evening she opens it, selects everything by mistake and types a letter.
+    vi.setSystemTime(start + 24 * 60 * minute);
+    await switchProjectFile(path);
+    await openShelf(writing.id, { title: "", writingTitle: "", welcome: false });
+    await sqliteStorage.save(withText(writing, "x"));
+
+    const texts = async () => {
+      const all: Record<string, string[]> = {};
+      for (const item of await sqliteStorage.listSnapshots(writing.id)) (all[item.kind] ??= []).push((await readSnapshotChapters(item.id))[0].plainText);
+      return all;
+    };
+    expect((await texts()).hourly[0]).toBe("Petinpetdeset minut dela: čšž.");
+    expect((await texts()).daily[0]).toBe("Petinpetdeset minut dela: čšž.");
+    expect(textIn(path)).toEqual(["x"]);
+
+    // Writing on without a break is the same: the save an hour on keeps the text it writes over.
+    vi.setSystemTime(start + 25 * 60 * minute - 5000);
+    await sqliteStorage.save(withText(writing, "Še ena ura dela."));
+    vi.setSystemTime(start + 25 * 60 * minute);
+    await sqliteStorage.save(withText(writing, "y"));
+    expect((await texts()).hourly[0]).toBe("Še ena ura dela.");
+  });
+
+  it("the first save after a project opens keeps the text it found, within the hour too, and only once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = new Date(2026, 11, 23, 18, 0).getTime();
+    const minute = 60 * 1000;
+    vi.setSystemTime(start);
+    const { path, writing } = await openNew("Kmalu nazaj");
+    vi.setSystemTime(start + 25 * minute);
+    await sqliteStorage.save(withText(writing, "Kar je napisala pred zaprtjem."));
+    expect(await kinds(writing.id)).toEqual({ hourly: 1, daily: 1 });
+    // Closed and opened again: Ctrl+Z can't reach back past that.
+    vi.setSystemTime(start + 40 * minute);
+    await switchProjectFile(path);
+    await openShelf(writing.id, { title: "", writingTitle: "", welcome: false });
+    await sqliteStorage.save(withText(writing, "x"));
+    const [newest] = await sqliteStorage.listSnapshots(writing.id);
+    expect((await readSnapshotChapters(newest.id))[0].plainText).toBe("Kar je napisala pred zaprtjem.");
+    await sqliteStorage.save(withText(writing, "xy"));
+    expect(await kinds(writing.id)).toEqual({ hourly: 2, daily: 1 });
+
+    // Opened again with nothing written since its newest version: no second copy of the same text.
+    vi.setSystemTime(start + 41 * minute);
+    await keepSnapshot(withText(writing, "xy"));
+    vi.setSystemTime(start + 45 * minute);
+    await switchProjectFile(path);
+    await openShelf(writing.id, { title: "", writingTitle: "", welcome: false });
+    await sqliteStorage.save(withText(writing, "xyz"));
+    expect(await kinds(writing.id)).toEqual({ hourly: 2, daily: 1, manual: 1 });
+  });
+
+  it("one that can't be kept never holds back her words, and is taken at the next save", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = new Date(2026, 11, 23, 18, 0).getTime();
+    vi.setSystemTime(start);
+    const { path, writing } = await openNew("Poln disk");
+    vi.setSystemTime(start + 2 * 60 * 60 * 1000);
+    standIn.failAt("INSERT INTO snapshots");
+    await expect(sqliteStorage.save(withText(writing, "Zadnje besede: čšž."))).rejects.toThrow("full");
+    expect(textIn(path)).toEqual(["Zadnje besede: čšž."]);
+    vi.setSystemTime(start + 2 * 60 * 60 * 1000 + 2000);
+    await sqliteStorage.save(withText(writing, "Zadnje besede: čšž."));
+    expect((await kinds(writing.id)).hourly).toBe(2);
   });
 
   it("with the clock set back, are still taken, the newest stays, and it is listed first (ARCH-27)", async () => {
@@ -275,7 +352,7 @@ describe("earlier versions", () => {
     const list = await sqliteStorage.listSnapshots(writing.id);
     const first = list.filter((item) => item.kind === "hourly")[0];
     expect(first.createdAt).toBe(new Date(back).toISOString());
-    expect((await readSnapshotChapters(first.id))[0].plainText).toBe("Po menjavi ure: čšž.");
+    expect((await readSnapshotChapters(first.id))[0].plainText).toBe("Ura 20.");
     expect(list.filter((item) => item.kind === "daily")[0].createdAt).toBe(new Date(back).toISOString());
     expect(list[0].createdAt).toBe(new Date(back).toISOString());
   });
@@ -328,6 +405,68 @@ describe("earlier versions", () => {
     // …but a rescue copy's (the open writing, with the notes and to-dos waiting) are the words that couldn't be saved.
     await restoreFromBackup(backup(true, [page]));
     expect(standIn.rows(path, "SELECT plain_text FROM notes")).toEqual([["Novejši opis."]]);
+  });
+});
+
+describe("a writing the open project doesn't have", () => {
+  it("is never saved into it, nor kept among its earlier versions", async () => {
+    const first = await openNew("Od tu");
+    const second = await openNew("Drugam");
+    const stray = withText(first.writing, "Besedilo iz prvega projekta.");
+    await expect(sqliteStorage.save(stray)).rejects.toThrow(translate("en", "errWritingMissing"));
+    await expect(keepSnapshot(stray)).rejects.toThrow(translate("en", "errWritingMissing"));
+    expect(textIn(second.path, first.writing.id)).toEqual([]);
+    expect(await kinds(first.writing.id)).toEqual({});
+    await sqliteStorage.save(withText(second.writing, "Svoje shrani."));
+    expect(textIn(second.path)).toEqual(["Svoje shrani."]);
+  });
+});
+
+describe("reading another project (ARCH-29)", () => {
+  it("while she opens that same project never closes it: her words still save", async () => {
+    const b = await openNew("Iskani");
+    await sqliteStorage.save(withText(b.writing, "Besedilo iskanega."));
+    await openNew("Odprti");
+    // "All projects" reads it as she opens it; both orders of asking.
+    const reading = readProjectText(b.path);
+    const opening = switchProjectFile(b.path);
+    const again = readProjectText(b.path);
+    expect((await reading).writings[0].chapters[0].text).toBe("Besedilo iskanega.");
+    await opening;
+    await openShelf(b.writing.id, { title: "", writingTitle: "", welcome: false });
+    expect((await again).writings[0].chapters[0].text).toBe("Besedilo iskanega.");
+    await sqliteStorage.save(withText(b.writing, "Zapisano po odprtju: čšž."));
+    expect(textIn(b.path)).toEqual(["Zapisano po odprtju: čšž."]);
+  });
+
+  it("two readings of one project don't close it on each other", async () => {
+    const b = await openNew("Dvakrat brani");
+    await openNew("Odprti drugi");
+    const [one, two] = await Promise.all([readProjectText(b.path), readProjectText(b.path)]);
+    expect(one.writings).toHaveLength(1);
+    expect(two.writings).toHaveLength(1);
+  });
+
+  it("a file closed under Pensieve opens again at the next save, without a restart", async () => {
+    const { path, writing } = await openNew("Zaprta datoteka");
+    const other = await standIn.plugin.load(`sqlite:${path}`);
+    await other.close(`sqlite:${path}`);
+    await expect(sqliteStorage.save(withText(writing, "Prvi poskus."))).rejects.toThrow("closed pool");
+    await sqliteStorage.save(withText(writing, "Drugi poskus: čšž."));
+    expect(textIn(path)).toEqual(["Drugi poskus: čšž."]);
+  });
+});
+
+describe("the project's texts, for the restore guide", () => {
+  it("are each writing's titles, parts and words as saved, told apart when only the words differ", async () => {
+    const { writing } = await openNew("Primerjava");
+    await sqliteStorage.save(withText(writing, "Ena dva tri."));
+    const before = (await readWritingTexts()).get(writing.id);
+    await sqliteStorage.save(withText(writing, "Tri dva ena."));
+    const after = (await readWritingTexts()).get(writing.id);
+    expect(before).toBeTruthy();
+    expect(after).not.toBe(before);
+    expect(after).toBe(writingText((await loadWriting(writing.id)).chapters));
   });
 });
 

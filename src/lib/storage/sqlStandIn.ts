@@ -76,7 +76,7 @@ class SqlStandIn {
       if (!this.files.has(path)) this.files.set(path, new (await this.#sql).Database());
       this.#loaded.add(url);
       const open = () => {
-        if (!this.#loaded.has(url)) throw new Error(`database ${url} not loaded`);
+        if (!this.#loaded.has(url)) throw new Error("attempted to acquire a connection on a closed pool");
       };
       return {
         path: url,

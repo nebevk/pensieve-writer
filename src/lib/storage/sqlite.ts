@@ -28,6 +28,7 @@ import {
   withRestoredChapter,
   writingFromBackup,
   writingFromSnapshot,
+  writingText,
   type SnapshotPayload,
 } from "./restore";
 import type { BackupContent, BackupWriting } from "./backupFile";
@@ -118,12 +119,21 @@ let reopening = false;
 let writeChain: Promise<unknown> = Promise.resolve();
 /** The open project's id, set once its shelf is read: notes and to-dos for any other project are refused. */
 let openProjectId = "";
+/** The writings saved since the open file was opened: the first save of each keeps what it found (keepWrittenOver). */
+const savedSinceOpen = new Set<string>();
 
 function enqueue<T>(work: () => Promise<T>): Promise<T> {
   const run = writeChain.then(work, work);
   writeChain = run.then(
     () => undefined,
-    () => undefined,
+    (error: unknown) => {
+      // The open file's connection was closed under it: the next save opens it again, while it is there, instead
+      // of every save failing until Pensieve starts again (ARCH-29).
+      if (/closed pool/i.test(error instanceof Error ? error.message : String(error))) {
+        databasePromise = null;
+        reopening = true;
+      }
+    },
   );
   return run;
 }
@@ -389,6 +399,12 @@ async function writeWriting(db: Database, writing: Writing): Promise<void> {
   );
   if (elsewhere.length > 0) throw new Error(t("errChapterInOtherWriting"));
 
+  // An earlier version that can't be kept never holds back her words: they go in, and then the save says why.
+  const unkept = await keepWrittenOver(db, writing.id).then(
+    () => null,
+    (error: unknown) => ({ error }),
+  );
+
   const updatedAt = new Date().toISOString();
   await db.execute(
     `INSERT INTO projects (id, title, language, kind, word_goal, created_at, updated_at)
@@ -473,33 +489,41 @@ async function writeWriting(db: Database, writing: Writing): Promise<void> {
     [writing.id, ...ids],
   );
 
-  await maybeSnapshot(db, writing);
-}
-
-// Earlier versions are ordered by rowid, the order they were taken in, not by their time: a clock set back
-// (ARCH-27) would make the newest look the oldest, so it went the moment it was taken, and one was taken at every save.
-async function maybeSnapshot(db: Database, writing: Writing): Promise<void> {
-  const now = new Date();
-  const hourly = await db.select<{ created_at: string }[]>(
-    `SELECT created_at FROM snapshots
-     WHERE project_id = $1 AND kind = 'hourly'
-     ORDER BY rowid DESC LIMIT 1`,
-    [writing.id],
-  );
-  if (shouldTakeSnapshot(hourly[0]?.created_at ?? null, now)) {
+  // A new writing had nothing to write over: its first versions are the text it starts with.
+  if (saved.size === 0) {
     await insertSnapshot(db, writing, "hourly");
-  }
-
-  const daily = await db.select<{ created_at: string }[]>(
-    `SELECT created_at FROM snapshots
-     WHERE project_id = $1 AND kind = 'daily'
-     ORDER BY rowid DESC LIMIT 1`,
-    [writing.id],
-  );
-  const latestDay = daily[0]?.created_at ? localDay(daily[0].created_at) : "";
-  if (latestDay !== localDay(now.toISOString())) {
     await insertSnapshot(db, writing, "daily");
   }
+  savedSinceOpen.add(writing.id);
+  if (unkept) throw unkept.error;
+}
+
+/**
+ * Before a save writes over a writing, keeps it as the file has it, when an hourly or daily version is due. The text
+ * written over is kept, not the new text: an hour's work she then wipes by mistake, in the very save that takes the
+ * version, is in it. The first save after the project opened keeps what it found within the hour too, as Ctrl+Z
+ * can't reach back past a close. Text that a version already holds isn't kept again as an hourly one.
+ *
+ * Versions are ordered by rowid, the order they were taken in, not by their time: a clock set back (ARCH-27) would
+ * make the newest look the oldest, so it went the moment it was taken, and one was taken at every save.
+ */
+async function keepWrittenOver(db: Database, writingId: string): Promise<void> {
+  const row = await readWritingRow(db, writingId);
+  if (!row) return;
+  const versions = await db.select<{ kind: string; created_at: string }[]>(
+    `SELECT kind, created_at FROM snapshots WHERE project_id = $1 ORDER BY rowid DESC`,
+    [writingId],
+  );
+  const last = (kind: SnapshotKind) => versions.find((version) => version.kind === kind)?.created_at ?? null;
+  const now = new Date();
+  const due: SnapshotKind[] = [];
+  const kept = versions.length > 0 && versions[0].created_at > row.updated_at;
+  if (!kept && (!savedSinceOpen.has(writingId) || shouldTakeSnapshot(last("hourly"), now))) due.push("hourly");
+  if (localDay(last("daily") ?? "") !== localDay(now.toISOString())) due.push("daily");
+  if (due.length === 0) return;
+  const written = await readWriting(db, writingId);
+  if (!written || written.chapters.length === 0) return;
+  for (const kind of due) await insertSnapshot(db, written, kind);
 }
 
 /** Earlier versions belong to a writing; each also keeps the project's notes and to-dos as they were. */
@@ -836,18 +860,22 @@ async function readIdeas(db: Database): Promise<IdeaText[]> {
 /**
  * Reads a project by its file. The open one is read through its own connection, as opening its file again
  * would take that over; any other is opened, read and let go at once, as Windows won't move a folder while a
- * file in it is open. Only a file that is there is asked for: one that isn't would be made.
+ * file in it is open. Only a file that is there is asked for: one that isn't would be made. In the queue, where
+ * no project can open meanwhile: the SQL plugin keeps one connection for each file, so letting go of a project
+ * she had just opened closed hers, and nothing saved until Pensieve started again (ARCH-29).
  */
-async function readProject<T>(path: string, read: (db: Database) => Promise<T>): Promise<T> {
+function readProject<T>(path: string, read: (db: Database) => Promise<T>): Promise<T> {
   const key = (value: string) => value.trim().replace(/\//g, "\\").toLowerCase();
-  if (openPath && key(path) === key(openPath)) return enqueue(async () => read(await database()));
-  const url = `sqlite:${path}`;
-  const db = await Database.load(url);
-  try {
-    return await read(db);
-  } finally {
-    await db.close(url).catch(() => undefined);
-  }
+  return enqueue(async () => {
+    if (openPath && key(path) === key(openPath)) return read(await database());
+    const url = `sqlite:${path}`;
+    const db = await Database.load(url);
+    try {
+      return await read(db);
+    } finally {
+      await db.close(url).catch(() => undefined);
+    }
+  });
 }
 
 /** A project's text, for the search across projects. */
@@ -892,6 +920,24 @@ export function saveIdeaPlaces(moved: [string, { x: number; y: number }][]): Pro
 /** The open project's shelf as saved now, after a writing was added, moved, renamed or deleted. */
 export function readOpenShelf(): Promise<Shelf> {
   return enqueue(async () => readShelf(await database()));
+}
+
+/** Each writing's text as the file has it, by its id, to tell whether a backup holds the same (restoreGuide.ts). */
+export function readWritingTexts(): Promise<Map<string, string>> {
+  return enqueue(async () => {
+    const rows = await (
+      await database()
+    ).select<{ project_id: string; title: string; part: string; plain_text: string }[]>(
+      `SELECT project_id, title, part, plain_text FROM chapters ORDER BY position ASC, title ASC`,
+    );
+    const chapters = new Map<string, { title: string; part: string; plainText: string }[]>();
+    for (const row of rows) {
+      const list = chapters.get(row.project_id) ?? [];
+      list.push({ title: row.title, part: row.part, plainText: row.plain_text });
+      chapters.set(row.project_id, list);
+    }
+    return new Map([...chapters].map(([id, list]) => [id, writingText(list)]));
+  });
 }
 
 /** One writing of the open project, whole, to open it. */
@@ -1019,9 +1065,19 @@ export function withProjectDb<T>(projectId: string, work: (db: Database) => Prom
   });
 }
 
+/**
+ * A writing is saved only into the project that has it. One from another project (a replace still going as she
+ * opened the next), or a page with no file behind it, would else become a writing of the open one.
+ */
+async function mustHave(db: Database, writingId: string): Promise<void> {
+  if (!(await readWritingRow(db, writingId))) throw new Error(t("errWritingMissing"));
+}
+
 export function keepSnapshot(writing: Writing): Promise<void> {
   return enqueue(async () => {
-    await insertSnapshot(await database(), writing, "manual");
+    const db = await database();
+    await mustHave(db, writing.id);
+    await insertSnapshot(db, writing, "manual");
   });
 }
 
@@ -1077,6 +1133,7 @@ export function switchProjectFile(absolutePath: string): Promise<void> {
     databasePromise = null;
     reopening = false;
     openProjectId = "";
+    savedSinceOpen.clear();
     await database();
   });
 }
@@ -1368,7 +1425,9 @@ export function openProject(): string {
 export const sqliteStorage = {
   save(writing: Writing): Promise<void> {
     return enqueue(async () => {
-      await writeWriting(await database(), writing);
+      const db = await database();
+      await mustHave(db, writing.id);
+      await writeWriting(db, writing);
     });
   },
 

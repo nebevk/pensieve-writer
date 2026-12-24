@@ -29,6 +29,14 @@ export function snapshotPayload(writing: Writing, notes: Note[], tasks: Task[]):
   };
 }
 
+/**
+ * A writing's chapters as text (their parts, titles and words, in order), to tell whether two of them read the
+ * same: as many words needn't be the same words.
+ */
+export function writingText(chapters: { title: string; part?: string; plainText: string }[]): string {
+  return JSON.stringify(chapters.map((chapter) => [chapter.part ?? "", chapter.title, chapter.plainText]));
+}
+
 /** The notes or to-dos from a snapshot or backup that the project no longer has. */
 export function missingItems<T extends { id: string }>(items: T[] | undefined, existingIds: Iterable<string>): T[] {
   if (!Array.isArray(items)) return [];

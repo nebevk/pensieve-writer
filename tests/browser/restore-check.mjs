@@ -105,16 +105,18 @@ await toEnd();
 await page.type("Pod sliko: konec poglavja.");
 check("the book is written, with its picture, and saved", (await save()) && (await seen())?.pictures.length === 1, JSON.stringify((await seen())?.text.slice(-60)));
 
-// An hour later (the clock moved on), one more word: that save keeps an hourly earlier version of the book.
-await page.run(`(() => {
-  const Real = Date;
-  const shift = 3 * 60 * 60 * 1000;
-  window.Date = class extends Real {
-    constructor(...args) { if (args.length === 0) super(Real.now() + shift); else super(...args); }
-    static now() { return Real.now() + shift; }
-  };
-  return true;
-})()`);
+// Three hours later (the clock moved on), one more word: that save keeps the book it writes over as an earlier version.
+const later = (hours) =>
+  page.run(`(() => {
+    const Real = (window.RealDate ??= Date);
+    const shift = ${hours} * 60 * 60 * 1000;
+    window.Date = class extends Real {
+      constructor(...args) { if (args.length === 0) super(Real.now() + shift); else super(...args); }
+      static now() { return Real.now() + shift; }
+    };
+    return true;
+  })()`);
+await later(3);
 await toEnd();
 await page.type(" Še ena beseda.");
 await save();
@@ -128,12 +130,14 @@ check(
   JSON.stringify(counts),
 );
 
-// Written over, then put back from the earlier version.
+// Hours later it is written over: the version that very save keeps has the last word too, though it was typed after
+// the version before it (ARCH-2). Then put back from it.
+await later(6);
 await wipe("Vse je izginilo.");
 check("written over: the words and the picture are gone", !(await seen()).text.includes("žerjav") && (await seen()).pictures.length === 0);
 await page.clickText("button", "Earlier versions");
 await until(`!!document.querySelector(".history button[aria-pressed]")`);
-// The newest are the hourly and daily ones the last save kept; the one before them is from the first start.
+// The newest is the one the save that wiped the page kept.
 await page.run(`document.querySelector(".history button[aria-pressed]").click(), true`);
 await until(`(document.querySelector(".history .text")?.textContent ?? "").includes("žerjav")`);
 check("the earlier version shows the chapter as it was", (await page.run(`document.querySelector(".history .text")?.textContent ?? ""`)).includes("Še ena beseda."));
