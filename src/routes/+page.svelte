@@ -31,6 +31,7 @@
   import { onPomodoroTurn, pomodoro } from "$lib/pomodoro.svelte";
   import { chooseProjectFile } from "$lib/storage/backup";
   import type { BackupContent } from "$lib/storage/backupFile";
+  import { writingText } from "$lib/storage/restore";
   import Particles from "$lib/views/Particles.svelte";
   import Tour from "$lib/views/Tour.svelte";
   import { tourFor, type TourPlace } from "$lib/views/tours";
@@ -56,7 +57,7 @@
   import type { SearchHit, SearchSource } from "$lib/views/searchAll";
   import { otherCards, type IdeaCard } from "$lib/views/ideas";
   import { everyProject, readEach } from "$lib/views/everyProject";
-  import { addWriting, keepSnapshot, loadWriting, openShelf, readOpenShelf, readProjectIdeas, readProjectText, restoreFromBackup, setShelf, setWritingFields, sqliteStorage, type NewProject, type OpenedProject } from "$lib/storage/sqlite";
+  import { addWriting, keepSnapshot, loadWriting, openShelf, readOpenShelf, readProjectIdeas, readProjectText, readWritingTexts, restoreFromBackup, setShelf, setWritingFields, sqliteStorage, type NewProject, type OpenedProject } from "$lib/storage/sqlite";
   import { NotesStore } from "$lib/notes.svelte";
   import { Session } from "$lib/session.svelte";
   import type { Editor as TiptapEditor } from "@tiptap/core";
@@ -1487,6 +1488,13 @@
     shelf: () => shelf,
     writing: () => writing,
     writingWords: () => writingWords,
+    texts: async () => {
+      await autosave.flush().catch(() => undefined);
+      const texts = await readWritingTexts();
+      // The open writing as it is here, should its last words not be saved.
+      if (writing) texts.set(writing.id, writingText([...writing.chapters].sort((a, b) => a.position - b.position)));
+      return texts;
+    },
     noteIds: () => notesStore.notes.map((note) => note.id),
     taskIds: () => notesStore.tasks.map((task) => task.id),
     backupFolder: () => prefs.backupFolder,
@@ -1560,9 +1568,11 @@
     }
   }
 
-  // Settings counts the copies of writings deleted for good each time it opens.
+  // Settings counts the copies of writings deleted for good each time it opens. The restore guide starts over then: a
+  // backup left showing would still be set against the words as they were before she wrote on.
   $effect(() => {
     if (settingsOpen) untrack(() => void restores.refreshKept());
+    else untrack(() => restores.close());
   });
 
   /** Puts a backup, or a rescue copy, back into the open project and opens what came back. */

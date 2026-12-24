@@ -18,6 +18,8 @@ export type RestoresHost = {
   writing: () => Writing | null;
   /** The open writing's words as they are on the page. */
   writingWords: () => number;
+  /** Each writing's text in the project now, by id, what she has just written with it (writingText). */
+  texts: () => Promise<Map<string, string>>;
   /** The open project's notes and to-dos, by id: a backup brings back only those it lacks. */
   noteIds: () => string[];
   taskIds: () => string[];
@@ -49,8 +51,12 @@ export class Restores {
   busy = $state(false);
   /** How many copies of writings deleted for good Pensieve keeps in its own folder. */
   keptCount = $state(0);
+  // The project's texts as the one shown was picked, which it is set against.
+  #texts = new Map<string, string>();
   // Where the one shown was picked, for a rescue copy restored that way.
   #pendingPath = "";
+  // Counts what was asked to be shown: one still being read when the guide closes, or another is picked, isn't.
+  #asked = 0;
   #host: RestoresHost;
 
   constructor(host: RestoresHost) {
@@ -64,6 +70,7 @@ export class Restores {
   }
 
   close() {
+    this.#asked += 1;
     this.pending = null;
     this.step = "closed";
   }
@@ -92,8 +99,13 @@ export class Restores {
 
   async #show(path: string | null) {
     if (!path) return;
+    const asked = ++this.#asked;
     try {
       const backup = await readBackupFile(path);
+      // Without them every writing counts as changed, so none is said to be the same that may not be.
+      const texts = await this.#host.texts().catch(() => new Map<string, string>());
+      if (asked !== this.#asked) return;
+      this.#texts = texts;
       this.pending = backup;
       this.#pendingPath = path;
       this.chosen = changedRows(this.summary()?.rows ?? []);
@@ -132,7 +144,7 @@ export class Restores {
     const backup = this.pending;
     if (!backup) return null;
     const writing = this.#host.writing();
-    return backupRows(backup, this.#host.shelf(), this.#host.noteIds(), this.#host.taskIds(), writing ? { id: writing.id, words: this.#host.writingWords() } : null);
+    return backupRows(backup, this.#host.shelf(), this.#host.noteIds(), this.#host.taskIds(), writing ? { id: writing.id, words: this.#host.writingWords() } : null, this.#texts);
   }
 
   toggle(id: string) {

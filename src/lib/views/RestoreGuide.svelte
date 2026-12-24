@@ -35,7 +35,8 @@
   function change(row: BackupRow): string {
     if (row.now === null) return t("guideNew", { words: plural("words", row.then) });
     if (row.inDeleted) return t("guideInDeleted", { words: plural("words", row.then) });
-    if (row.now === row.then) return t("guideSame", { words: plural("words", row.then) });
+    if (row.same) return t("guideSame", { words: plural("words", row.then) });
+    if (row.now === row.then) return t("guideOtherWords", { words: plural("words", row.then) });
     return t("guideWords", { then: plural("words", row.then), now: plural("words", row.now) });
   }
 </script>

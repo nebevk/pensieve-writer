@@ -88,6 +88,48 @@ check(
   await until(`!document.querySelector(".window") && !!(${rowSel("writing", "Stara zgodba")}) && (${rowSel("deleted", "Deleted")})?.getAttribute("aria-expanded") === "true"`),
 );
 
+// The same number of words, other words: the backup says so and is ticked, never "the same as now".
+const pageOf = (text) => page.run(`(() => { const editor = document.querySelector(".paper .ProseMirror"); editor.focus(); const range = document.createRange(); range.selectNodeContents(editor); range.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(range); return true; })()`).then(() => page.type(text));
+const save = async () => {
+  await page.key("s", "KeyS", 83, 2);
+  await until(`/^Saved/.test(document.querySelector(".titlebar .save")?.textContent.trim() ?? "")`);
+};
+const backupRow = async () => {
+  await press(".window .guide button", "Show the backups");
+  await until(`document.querySelectorAll(".window .guide .backup").length === 1`);
+  await page.run(`document.querySelector(".window .guide .backup").click(), true`);
+  await until(`!!document.querySelector(".window .guide .writings input")`);
+  return page.run(`[...document.querySelectorAll(".window .guide .writings label")].map((row) => ({ title: row.querySelector(".title").textContent.trim(), change: row.querySelector(".change").textContent.trim(), ticked: row.querySelector("input").checked }))`);
+};
+await pageOf(" Prvi žerjav");
+await save();
+await page.click(".titlebar .gear, .gear");
+await until(`!!document.querySelector(".window")`);
+await page.clickText(".window nav button, .window [role=tab]", "Backup & export");
+await sleep(300);
+await page.run(`(window.__PV_HARNESS__.dialogAnswers = ["C:\\\\Users\\\\Eva\\\\Google Drive\\\\Pensieve"], true)`);
+await press(".window button", "Choose folder");
+await until(`[...document.querySelectorAll(".window .path")].some((el) => el.textContent.includes("Google Drive"))`);
+await press(".window button", "Back up now");
+await until(`(window.__PV_HARNESS__.backups ?? []).length === 1`);
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+await openGuide();
+const unchanged = await backupRow();
+check("a backup like the project now says each writing is the same", unchanged.length > 0 && unchanged.every((row) => /the same as now$/.test(row.change)), JSON.stringify(unchanged));
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+await page.selectWords("Prvi");
+await page.type("Drugi");
+await save();
+check("the guide starts over each time Settings opens, never on an old comparison", await openGuide());
+const changed = await backupRow();
+check(
+  "with as many words but other ones, it says the text is different, and only that writing is ticked",
+  changed[0]?.ticked && /as many as now, but the text is different$/.test(changed[0].change) && !changed[1]?.ticked,
+  JSON.stringify(changed),
+);
+
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
 page.close();

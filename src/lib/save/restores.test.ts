@@ -76,6 +76,7 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
       shelf: () => shelf,
       writing: () => writing,
       writingWords: () => 0,
+      texts: async () => new Map(),
       noteIds: () => [],
       taskIds: () => [],
       backupFolder: () => folder,
@@ -104,6 +105,17 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     expect(restores.offer()).toMatchObject({ title: "Žerjav", otherBook: true });
     writing = null;
     expect(restores.offer()).toBeNull();
+  });
+
+  it("a backup still being read when the guide closes doesn't open it again", async () => {
+    const path = "D:\\Drive\\pensieve-moj-2026.json";
+    files.set(path, backup({}));
+    const reading = restores.choose({ path, savedAt: "", bytes: 1 });
+    restores.close();
+    await reading;
+    expect([restores.step, restores.pending]).toEqual(["closed", null]);
+    await restores.choose({ path, savedAt: "", bytes: 1 });
+    expect(restores.step).toBe("contents");
   });
 
   it("nothing is asked when the dialog closes, and a file that isn't a backup is said", async () => {
