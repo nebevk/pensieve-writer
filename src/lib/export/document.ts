@@ -30,6 +30,8 @@ export type Inline = {
 export type Block = {
   kind: "paragraph" | "h1" | "h2" | "h3" | "quote" | "bullet" | "number" | "image" | "rule" | "notes";
   align?: string;
+  /** Its first line set in with Tab. */
+  firstLine?: boolean;
   inlines: Inline[];
   /** How deeply a list item is nested; 0 is the outer list. */
   depth?: number;
@@ -43,7 +45,7 @@ export type Block = {
 type JsonNode = {
   type?: string;
   text?: string;
-  attrs?: { level?: number; textAlign?: string; src?: string; alt?: string; text?: string };
+  attrs?: { level?: number; textAlign?: string; firstLine?: boolean; src?: string; alt?: string; text?: string };
   marks?: { type?: string; attrs?: { href?: string; color?: string; name?: string; pt?: number } }[];
   content?: JsonNode[];
 };
@@ -121,7 +123,7 @@ function blocksFrom(nodes: JsonNode[], into: Block[], notes: Notes, inQuote = fa
       const text = (node.content ?? []).map((child) => child.text ?? "").join("");
       into.push({ kind: paragraph, inlines: asLines(text.split("\n").map((line) => [{ text: line }])) });
     } else {
-      into.push({ kind: paragraph, align: node.attrs?.textAlign, inlines: inlinesFrom(node.content, notes) });
+      into.push({ kind: paragraph, align: node.attrs?.textAlign, ...(node.attrs?.firstLine ? { firstLine: true } : {}), inlines: inlinesFrom(node.content, notes) });
     }
   }
 }
@@ -151,7 +153,8 @@ function inlineHtml(inlines: Inline[]): string {
     .map((inline) => {
       if (inline.lineBreak) return "<br />";
       if (inline.footnote) return `<sup class="footnote">${inline.footnote}</sup>`;
-      let text = escapeHtml(inline.text);
+      // A tab keeps its width only where spaces are kept.
+      let text = escapeHtml(inline.text).replaceAll("\t", '<span style="white-space: pre">\t</span>');
       if (inline.bold) text = `<strong>${text}</strong>`;
       if (inline.italic) text = `<em>${text}</em>`;
       if (inline.underline) text = `<u>${text}</u>`;
@@ -212,7 +215,7 @@ export function blocksToHtml(blocks: Block[]): string {
     } else if (block.kind === "h1" || block.kind === "h2" || block.kind === "h3") {
       html += `<${block.kind}${align}>${inner}</${block.kind}>`;
     } else {
-      html += `<p${align}>${inner}</p>`;
+      html += `<p${block.firstLine ? ' class="first-line"' : ""}${align}>${inner}</p>`;
     }
   });
   closeListsTo(0);
@@ -261,7 +264,8 @@ function blockMarkdown(block: Block, label: string): string {
   }
   if (block.kind === "rule") return "---";
   if (block.kind === "notes") return (block.notes ?? []).map((note, index) => `[^${label}${index + 1}]: ${note}`).join("\n");
-  return inner;
+  // A tab or spaces at the start would make it code.
+  return inner.trimStart();
 }
 
 /** `label` keeps footnotes from different chapters apart in one Markdown file: [^2-1] is chapter 2's first. */

@@ -17,6 +17,7 @@ import {
   Paragraph,
   SectionType,
   ShadingType,
+  Tab,
   TabStopType,
   TextRun,
   type ICommentOptions,
@@ -89,6 +90,9 @@ const PAPER_TWIPS = {
 const TWIPS_PER_PX = 15; // 1 CSS pixel = 0.75 pt = 15 twips
 const LEADING = 1.5; // the page's line height, as a multiple of the text size
 const PARAGRAPH_GAP = 0.6; // the space between two paragraphs on the page, in the same measure
+
+/** What Tab sets in, in the page's own indent steps (editor/indents.ts): Word's half inch at 12 points. */
+const TAB_STEPS = 2;
 
 type Measures = {
   halfPoints: number;
@@ -210,6 +214,12 @@ function runOptions(marks: JsonMark[], ctx: Context): RunOptions {
   };
 }
 
+/** A run's words, each tab in them as Word's own: a tab character in its text would only be a space. */
+function wordsOf(text: string): { text: string } | { children: (string | Tab)[] } {
+  if (!text.includes("\t")) return { text };
+  return { children: text.split(/(\t)/).filter(Boolean).map((part) => (part === "\t" ? new Tab() : part)) };
+}
+
 function inlines(nodes: JsonNode[] | undefined, ctx: Context): Inline[] {
   const out: Inline[] = [];
   let link: { href: string; runs: TextRun[] } | null = null;
@@ -244,10 +254,10 @@ function inlines(nodes: JsonNode[] | undefined, ctx: Context): Inline[] {
           closeLink();
           link = { href, runs: [] };
         }
-        link.runs.push(new TextRun({ text: node.text ?? "", ...runOptions(marks, ctx), style: "Hyperlink" }));
+        link.runs.push(new TextRun({ ...wordsOf(node.text ?? ""), ...runOptions(marks, ctx), style: "Hyperlink" }));
       } else {
         closeLink();
-        out.push(new TextRun({ text: node.text ?? "", ...runOptions(marks, ctx) }));
+        out.push(new TextRun({ ...wordsOf(node.text ?? ""), ...runOptions(marks, ctx) }));
       }
       for (const id of commentIds(marks)) {
         const left = (runs.left.get(id) ?? 1) - 1;
@@ -284,13 +294,18 @@ type BlockOptions = {
   extraLeft?: number;
 };
 
+/** A paragraph's own indents: how far in it stands, and its first line set in with Tab (never in a list). */
+function indentOf(node: JsonNode, ctx: Context, listLeft?: number): { left?: number; firstLine?: number } | undefined {
+  const left = (Number(node.attrs?.indent ?? 0) || 0) * ctx.m.indentStep + (listLeft ?? 0);
+  const firstLine = node.attrs?.firstLine === true && listLeft === undefined ? TAB_STEPS * ctx.m.indentStep : 0;
+  return left || firstLine ? { ...(left ? { left } : {}), ...(firstLine ? { firstLine } : {}) } : undefined;
+}
+
 function paragraph(node: JsonNode, ctx: Context, options: BlockOptions = {}): Paragraph {
-  const level = Number(node.attrs?.indent ?? 0) || 0;
-  const left = level * ctx.m.indentStep + (options.extraLeft ?? 0);
   return new Paragraph({
     style: options.quote ? WORD_STYLES.quote : undefined,
     alignment: alignmentOf(node.attrs?.textAlign),
-    indent: left ? { left } : undefined,
+    indent: indentOf(node, ctx, options.extraLeft),
     spacing: options.spaced ? { before: ctx.m.paragraphGap } : undefined,
     numbering: options.numbering,
     children: inlines(node.content, ctx),
@@ -300,7 +315,7 @@ function paragraph(node: JsonNode, ctx: Context, options: BlockOptions = {}): Pa
 function heading(node: JsonNode, ctx: Context): Paragraph {
   // Inside a book's chapter every heading is a subheading: Heading 1 and 2 are parts and chapter titles.
   if (!ctx.article) {
-    return new Paragraph({ heading: HeadingLevel.HEADING_3, alignment: alignmentOf(node.attrs?.textAlign), children: inlines(node.content, ctx) });
+    return new Paragraph({ heading: HeadingLevel.HEADING_3, alignment: alignmentOf(node.attrs?.textAlign), indent: indentOf(node, ctx), children: inlines(node.content, ctx) });
   }
   // A one-page article keeps its levels, one below its title: Heading 1 becomes Word's Heading 2, and
   // so on. Heading 2 opens a chapter in a book, with no space above, so here it gets some.
@@ -309,6 +324,7 @@ function heading(node: JsonNode, ctx: Context): Paragraph {
     heading: level <= 1 ? HeadingLevel.HEADING_2 : level === 2 ? HeadingLevel.HEADING_3 : HeadingLevel.HEADING_4,
     spacing: level <= 1 ? { before: Math.round(ctx.m.halfPoints * 1.55) * 12 } : undefined,
     alignment: alignmentOf(node.attrs?.textAlign),
+    indent: indentOf(node, ctx),
     children: inlines(node.content, ctx),
   });
 }
@@ -501,6 +517,7 @@ export function buildWordDocument(book: WordBook, look: WordLook, assets: WordAs
 
   return new Document({
     title: book.title,
+    defaultTabStop: TAB_STEPS * m.indentStep,
     footnotes: footnotes.items,
     comments: comments.length > 0 ? { children: comments } : undefined,
     // Each style gets its own part with a space-free name; fontTable() then joins them into one family.

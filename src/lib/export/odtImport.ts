@@ -49,6 +49,8 @@ type Style = {
   align?: string | null;
   /** Its left margin, in twips (a twentieth of a point), as Word's reader gives it. */
   indent?: number;
+  /** Its first line set in, in twips. */
+  firstLine?: number;
 };
 
 const PICTURES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp" };
@@ -122,6 +124,7 @@ function readStyles(content: XmlElement, styles: XmlElement | null) {
           text: textLook(children.find((child) => child.name === "style:text-properties")),
           ...(align !== undefined ? { align: align === "center" ? "center" : align === "end" || align === "right" ? "right" : align === "justify" ? "both" : null } : {}),
           ...(paragraph?.attrs["fo:margin-left"] !== undefined ? { indent: twips(paragraph.attrs["fo:margin-left"]) } : {}),
+          ...(paragraph?.attrs["fo:text-indent"] !== undefined ? { firstLine: twips(paragraph.attrs["fo:text-indent"]) } : {}),
         });
       } else if (element.name === "text:list-style") {
         // Each level of a list numbered or bulleted.
@@ -155,6 +158,7 @@ function readStyles(content: XmlElement, styles: XmlElement | null) {
       merged.text = { ...merged.text, ...Object.fromEntries(Object.entries(style.text).filter(([, value]) => value !== undefined)) };
       if (style.align !== undefined) merged.align = style.align;
       if (style.indent !== undefined) merged.indent = style.indent;
+      if (style.firstLine !== undefined) merged.firstLine = style.firstLine;
     }
     return merged;
   };
@@ -299,7 +303,7 @@ async function odtDocument(content: XmlElement, styles: XmlElement | null, files
       styleId: null,
       styleName: heading ? `Heading ${heading}` : shown || null,
       alignment: style.align ?? null,
-      indent: { start: !list && style.indent ? String(style.indent) : null, end: null, firstLine: null, hanging: null },
+      indent: { start: !list && style.indent ? String(style.indent) : null, end: null, firstLine: !list && style.firstLine ? String(style.firstLine) : null, hanging: null },
       numbering: list ? { level: list.level, isOrdered: ordered(list.style, list.level) } : null,
       children,
     };

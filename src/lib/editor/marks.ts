@@ -122,6 +122,12 @@ export const Indent = Extension.create({
               return { "data-indent": String(indent), style: `margin-left: ${indent * 1.5}em` };
             },
           },
+          // Its first line set in by Tab, half an inch as in Word (indents.ts).
+          firstLine: {
+            default: false,
+            parseHTML: (element) => element.hasAttribute("data-first-line"),
+            renderHTML: (attributes) => (attributes.firstLine ? { "data-first-line": "", style: "text-indent: 3em" } : {}),
+          },
         },
       },
     ];

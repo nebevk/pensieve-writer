@@ -110,17 +110,23 @@ await page.clickText(".home button", "Nadaljuj s pisanjem");
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 await sleep(800);
 await view("Write", 50);
-// Tab on the page types nothing and keeps the keyboard; Shift+Tab leaves it.
-await page.run(`(document.querySelector(".paper .ProseMirror").focus(), true)`);
+// Tab on the page keeps the keyboard: at a paragraph's start it sets it in, as in Word (word-typing-check.mjs has the
+// rest). Shift+Tab takes that back, and then leaves the page.
+await page.run(`(() => { const editor = document.querySelector(".paper .ProseMirror"); editor.focus(); getSelection().collapse(editor.querySelector("p").firstChild ?? editor.querySelector("p"), 0); return true; })()`);
+await sleep(150);
+const setIn = () => page.run(`document.querySelectorAll(".paper .ProseMirror [data-first-line]").length`);
 const onPage = () => page.run(`!!document.activeElement?.closest(".paper .ProseMirror")`);
 const pageText = () => page.run(`document.querySelector(".paper .ProseMirror").textContent`);
 const textBefore = await pageText();
 await page.key("Tab", "Tab", 9);
 await sleep(100);
-check("Tab on the page keeps the keyboard there and changes nothing", (await onPage()) && (await pageText()) === textBefore);
+check("Tab on the page keeps the keyboard there, and sets the paragraph in", (await onPage()) && (await pageText()) === textBefore && (await setIn()) === 1);
 await page.key("Tab", "Tab", 9, 8);
 await sleep(100);
-check("Shift+Tab leaves the page", !(await onPage()) && (await page.run(`document.activeElement !== document.body`)));
+check("Shift+Tab takes the indent back first", (await onPage()) && (await setIn()) === 0);
+await page.key("Tab", "Tab", 9, 8);
+await sleep(100);
+check("and then leaves the page", !(await onPage()) && (await page.run(`document.activeElement !== document.body`)));
 await page.click('.ribbon button[aria-label="Plošča z zapiski"]');
 await sleep(600);
 await view("Write with the notes panel", 50);

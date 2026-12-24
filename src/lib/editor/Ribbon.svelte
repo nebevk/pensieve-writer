@@ -290,7 +290,9 @@
     if (!current || onTitleLine(current, t("leadLineStyle"))) return;
     const type = current.isActive("heading") ? "heading" : "paragraph";
     const indent = Number(current.getAttributes(type).indent ?? 0);
-    current.chain().focus().updateAttributes(type, { indent: Math.max(0, Math.min(6, indent + delta)) }).run();
+    // With no indent left to take back, a first line set in by Tab goes back too.
+    const flush = delta < 0 && indent === 0 ? { firstLine: false } : {};
+    current.chain().focus().updateAttributes(type, { indent: Math.max(0, Math.min(6, indent + delta)), ...flush }).run();
   }
 
   const pickable = $derived(

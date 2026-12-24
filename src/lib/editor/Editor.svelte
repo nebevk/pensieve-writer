@@ -357,10 +357,17 @@
     line-height: var(--pv-manuscript-leading);
     color: var(--pv-ink);
     caret-color: var(--pv-ink-accent);
+    /* Half an inch, as Word's. */
+    tab-size: 3em;
   }
 
   .editor-host :global(.ProseMirror p) {
     margin: 0;
+  }
+
+  /* A paragraph made a list's item or a chapter's title leaves its first line's indent behind. */
+  .editor-host :global(.ProseMirror :is(li p, h1, h2)[data-first-line]) {
+    text-indent: 0 !important;
   }
 
   /* Paragraphs flush left and a little apart, as in Word and Grammarly; a book's first-line indents

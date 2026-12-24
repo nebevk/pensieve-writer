@@ -30,6 +30,14 @@ const chapter: DocumentJson = {
 describe("Book view and text exports", () => {
   const blocks = documentToBlocks(chapter);
 
+  it("keeps what Tab did: a first line set in, and a tab in a line", () => {
+    const tabbed = documentToBlocks({ type: "doc", content: [{ type: "paragraph", attrs: { firstLine: true }, content: [text("Čez reko.")] }, para(text("Ime\tcena")), para(text("\tNa začetku"))] });
+    expect(blocksToHtml(tabbed)).toBe('<p class="first-line">Čez reko.</p><p>Ime<span style="white-space: pre">\t</span>cena</p><p><span style="white-space: pre">\t</span>Na začetku</p>');
+    expect(blocksToPlain(tabbed)).toBe("Čez reko.\n\nIme\tcena\n\n\tNa začetku");
+    // At the start of a line a tab would make it code.
+    expect(blocksToMarkdown(tabbed)).toBe("Čez reko.\n\nIme\tcena\n\nNa začetku");
+  });
+
   it("keeps pictures, line breaks, quotes, nested lists and links in HTML", () => {
     const html = blocksToHtml(blocks);
     expect(html).toContain("<p>Dear Ana,<br />the house is yours.</p>");

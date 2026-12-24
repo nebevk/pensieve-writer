@@ -215,6 +215,8 @@ function paragraphAttrs(paragraph: MammothElement): Record<string, unknown> | un
   // Word stores indents in twips; one Pensieve indent step is about a quarter inch.
   const level = Math.min(6, Math.round(start / 360));
   if (level > 0) attrs.indent = level;
+  // A first line set in, as Tab sets it (indents.ts), however far.
+  if (Number(paragraph.indent?.firstLine ?? 0) > 100) attrs.firstLine = true;
   return Object.keys(attrs).length > 0 ? attrs : undefined;
 }
 

@@ -37,6 +37,14 @@ const NOVEL = `
 <table:table><table:table-row><table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell><text:p>B</text:p></table:table-cell></table:table-row></table:table>`;
 
 describe("OpenDocument files (.odt)", () => {
+  it("keeps a paragraph's first line set in, its own or its style's, but not a list's", async () => {
+    const automatic = `<style:style style:name="P5" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-indent="1.27cm"/></style:style><style:style style:name="P6" style:family="paragraph" style:parent-style-name="P5"/><style:style style:name="P7" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-indent="0cm"/></style:style>`;
+    const body = `<text:h text:outline-level="1">Prvo</text:h><text:p text:style-name="P5">Ena</text:p><text:p text:style-name="P6">Dve</text:p><text:p text:style-name="P7">Tri</text:p><text:list><text:list-item><text:p text:style-name="P5">Štiri</text:p></text:list-item></text:list>`;
+    const result = await readOdtFile(odt(body, automatic), "zamiki");
+    const [one, two, three, list] = nodes(result.chapters[0]);
+    expect([one.attrs, two.attrs, three.attrs, list.content?.[0].content?.[0].attrs]).toEqual([{ firstLine: true }, { firstLine: true }, undefined, undefined]);
+  });
+
   it("reads a LibreOffice novel: its title, its chapters at the headings, and what is in them", async () => {
     const result = await readOdtFile(odt(NOVEL, AUTOMATIC, { "Pictures/1.png": PNG }), "rokopis");
     expect(result.title).toBe("Reka");

@@ -57,6 +57,8 @@ function richChapter(): DocumentJson {
       { type: "orderedList", content: [{ type: "listItem", content: [para(text("second list"))] }] },
       { type: "bulletList", content: [{ type: "listItem", content: [para(text("a bullet"))] }] },
       { type: "paragraph", attrs: { indent: 2 }, content: [text("indented")] },
+      { type: "paragraph", attrs: { firstLine: true }, content: [text("first line in")] },
+      { type: "paragraph", attrs: { firstLine: true, indent: 2 }, content: [text("name\tprice")] },
       { type: "heading", attrs: { level: 1 }, content: [text("A heading inside the chapter")] },
       para(text("Čaša, šal, žaba.")),
     ],
@@ -145,7 +147,8 @@ describe("Word export", () => {
     const styles = await zip.file("word/styles.xml")!.async("string");
     // At 13 pt, in twentieths of a point: lines at least 1.5 × 13 pt apart, 0.6 × 13 pt between paragraphs.
     expect(styles).toContain('w:line="390"');
-    expect(xml).not.toContain("w:firstLine");
+    // Only the two whose first line she set in herself, with Tab.
+    expect(xml.match(/w:firstLine/g)).toHaveLength(2);
     const paragraphs = xml.split("</w:p>");
     const holding = (words: string) => paragraphs.find((paragraph) => paragraph.includes(words)) ?? "";
     // The chapter's first paragraph sits under its title; the next one has the space above it.
@@ -294,7 +297,12 @@ describe("Word import", () => {
     expect(nodes.find((node) => node.type === "image")?.attrs?.src).toBe(pictureSrc);
     expect(nodes.filter((node) => node.type === "orderedList")).toHaveLength(2);
     expect(nodes.some((node) => node.type === "bulletList")).toBe(true);
-    expect(nodes.find((node) => node.content?.[0]?.text === "indented")?.attrs?.indent).toBe(2);
+    expect(nodes.find((node) => node.content?.[0]?.text === "indented")?.attrs).toEqual({ indent: 2 });
+    // What Tab does (indents.ts): a first line set in, both indents, and a tab in the line.
+    expect(nodes.find((node) => node.content?.[0]?.text === "first line in")?.attrs).toEqual({ firstLine: true });
+    const both = nodes.find((node) => node.content?.[0]?.text?.startsWith("name"));
+    expect(both?.attrs).toEqual({ firstLine: true, indent: 2 });
+    expect(both?.content?.map((node) => node.text).join("")).toBe("name\tprice");
     expect(nodes.find((node) => node.type === "heading")?.attrs?.level).toBe(3);
     expect(result.chapters[0].plainText).toContain("Čaša, šal, žaba.");
     expect(all(nodes).find((node) => node.type === "footnote")?.attrs?.text).toBe("A note on č, š and ž.");

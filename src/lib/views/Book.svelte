@@ -335,6 +335,11 @@
     text-indent: 0;
   }
 
+  /* A paragraph whose first line she set in with Tab has the book's indent after a heading or a break too. */
+  .copy :global(p.first-line:not(.continued, [style])) {
+    text-indent: 1.3em;
+  }
+
   /* The first half of a paragraph a page ends inside fills its last line, as the lines above it do
      (not in verse, whose lines end where she ended them). */
   .copy :global(p.split:not(:has(br))) {
