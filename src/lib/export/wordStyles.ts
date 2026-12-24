@@ -12,6 +12,8 @@ export const WORD_STYLES = {
   chapterLabel: "PensieveChapterLabel",
   dropCap: "PensieveDropCap",
   quote: "Quote",
+  /** A horizontal rule: an empty line with a border, which the importer would else take for an empty line. */
+  rule: "PensieveRule",
   highlight: "PensieveHighlight",
   accent: "PensieveAccent",
 } as const;

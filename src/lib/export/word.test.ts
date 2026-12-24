@@ -512,6 +512,37 @@ describe("Word import", () => {
     ]);
   });
 
+  it("keeps the empty lines between scenes, not those round a title, a heading or in a list", async () => {
+    const line = (value = "") => new Paragraph(value ? { children: [new TextRun(value)] } : {});
+    const item = (value: string) => new Paragraph({ numbering: { reference: "n", level: 0 }, children: [new TextRun(value)] });
+    const file = new Document({
+      numbering: { config: [{ reference: "n", levels: [{ level: 0, format: "decimal", text: "%1.", alignment: AlignmentType.LEFT }] }] },
+      sections: [{
+        children: [
+          new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Reka")] }),
+          line(), line("Prvi prizor."), line(), line("Drugi prizor."), line(), line(), line("Tretji."), line(),
+          new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("Podnaslov")] }),
+          line(), item("ena"), line(), item("dva"), line(), line("Konec."), line(),
+          new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Most")] }),
+          line("Naprej."),
+        ],
+      }],
+    });
+    const { chapters } = await readWordFile(await Packer.toArrayBuffer(file));
+    const shape = (node: { type: string; content?: object[] }) => `${node.type}${node.content?.length ? "" : " (empty)"}`;
+    expect(chapters.map((entry) => (entry.contentJson.content as { type: string }[]).map(shape))).toEqual([
+      ["paragraph", "paragraph (empty)", "paragraph", "paragraph (empty)", "paragraph (empty)", "paragraph", "heading", "orderedList", "paragraph (empty)", "paragraph"],
+      ["paragraph"],
+    ]);
+  });
+
+  it("brings a horizontal rule back as one, and an empty line she left", async () => {
+    const one = createChapter("p", "Reka", 0);
+    one.contentJson = { type: "doc", content: [para(text("Prvi.")), { type: "horizontalRule" }, para(text("Drugi.")), { type: "paragraph" }, para(text("Tretji."))] };
+    const back = await readWordFile(arrayBufferOf(await wordFile({ ...book(), chapters: [one] }, look)));
+    expect((back.chapters[0].contentJson.content as { type: string }[]).map((node) => node.type)).toEqual(["paragraph", "horizontalRule", "paragraph", "paragraph", "paragraph"]);
+  });
+
   it("finds chapters in a hand-formatted manuscript", async () => {
     const chapterLine = (value: string) =>
       new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: value, bold: true, size: 32 })] });
@@ -594,6 +625,27 @@ describe("bringing Word edits back", () => {
     expect(next.chapters[1].plainText).toBe("letter, edited in Word");
     expect(next.chapters.map((chapter) => chapter.position)).toEqual([0, 1, 2]);
     expect(next.chapters[2].id).not.toBe(first.id);
+  });
+
+  it("never gives two chapters of one title the same chapter: parts that number theirs afresh stay whole", () => {
+    const project = createWriting();
+    const chapter = (title: string, part: string, position: number) => ({ ...createChapter(project.id, title, position), part, synopsis: `${part} ${title}` });
+    project.chapters = [chapter("1. poglavje", "Prvi del", 0), chapter("2. poglavje", "Prvi del", 1), chapter("1. poglavje", "Drugi del", 2), chapter("2. poglavje", "Drugi del", 3)];
+    const ids = project.chapters.map((item) => item.id);
+    const came = (title: string, part: string | undefined, plainText: string) => ({ title, contentJson: { type: "doc", content: [] }, plainText, ...(part === undefined ? {} : { part }) });
+
+    const same = replaceBookChapters(project, [came("1. poglavje", "Prvi del", "a"), came("2. poglavje", "Prvi del", "b"), came("1. poglavje", "Drugi del", "c"), came("2. poglavje", "Drugi del", "d")]);
+    expect(same.chapters.map((item) => item.id)).toEqual(ids);
+    expect(same.chapters.map((item) => item.plainText)).toEqual(["a", "b", "c", "d"]);
+
+    // The first part cut in Word: the second's chapters are still themselves.
+    const cut = replaceBookChapters(project, [came("1. poglavje", "Drugi del", "c"), came("2. poglavje", "Drugi del", "d")]);
+    expect(cut.chapters.map((item) => item.synopsis)).toEqual(["Drugi del 1. poglavje", "Drugi del 2. poglavje"]);
+
+    // Without parts, chapters of one title go in order; one more of them is a new chapter.
+    const more = replaceBookChapters(project, ["a", "b", "c"].map((words) => came("1. poglavje", undefined, words)));
+    expect(more.chapters.slice(0, 2).map((item) => item.id)).toEqual([ids[0], ids[2]]);
+    expect(new Set(more.chapters.map((item) => item.id)).size).toBe(3);
   });
 
   it("matches a renamed chapter by its place in the book", () => {

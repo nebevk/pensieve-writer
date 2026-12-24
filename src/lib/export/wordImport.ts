@@ -91,6 +91,7 @@ const isPensieveTitle = (p: MammothElement) => isBookTitle(p) || isOldTitle(p) |
 const isTitle = (p: MammothElement) => isPensieveTitle(p) || /^title$/i.test(p.styleName ?? "") || p.styleId === "Title";
 const isLabel = (p: MammothElement) => p.styleId === WORD_STYLES.chapterLabel || p.styleName === "Chapter Label";
 const isDropCap = (p: MammothElement) => p.styleId === WORD_STYLES.dropCap || p.styleName === "Drop Cap";
+const isRule = (p: MammothElement) => p.styleId === WORD_STYLES.rule || ours(p.styleName, "Rule");
 const isQuote = (p: MammothElement) => /^(intense )?quote$/i.test(p.styleName ?? "") || p.styleId === "Quote";
 
 const CHAPTER_LINE = /^(chapter|poglavje|prologue|prolog|epilogue|epilog)\b/i;
@@ -264,6 +265,8 @@ export function wordToChapters(
   let lists: { node: JsonNode; level: number; ordered: boolean }[] = [];
   let quote: JsonNode | null = null;
   let pendingCap = "";
+  // Empty lines since the last text: they part scenes, so they come in once more text follows in the chapter.
+  let emptyLines = 0;
 
   const start = (name: string, implicit = false) => {
     current = { title: name.trim() || t("untitled"), nodes: [], implicit, ...(withParts || article ? { part } : {}) };
@@ -271,6 +274,7 @@ export function wordToChapters(
     partOpen = false;
     lists = [];
     quote = null;
+    emptyLines = 0;
   };
   const chapter = (): Building => {
     // Text before the first chapter title is a chapter named after the book; right under a part line
@@ -293,6 +297,10 @@ export function wordToChapters(
       const text = comment.body.map(plainOf).map((line) => line.trim()).filter(Boolean).join("\n");
       return { type: "comment", attrs: { id: crypto.randomUUID(), text, createdAt: importedAt } };
     },
+  };
+
+  const addEmptyLines = (target: Building) => {
+    for (; emptyLines > 0; emptyLines -= 1) target.nodes.push({ type: "paragraph" });
   };
 
   const addList = (paragraph: JsonNode, level: number, ordered: boolean) => {
@@ -356,6 +364,15 @@ export function wordToChapters(
       continue;
     }
 
+    if (isRule(item) && !text) {
+      const target = chapter();
+      addEmptyLines(target);
+      lists = [];
+      quote = null;
+      target.nodes.push({ type: "horizontalRule" });
+      continue;
+    }
+
     const content: JsonNode[] = [];
     const images: JsonNode[] = [];
     inlineNodes(item.children ?? [], [], content, images, reader);
@@ -365,17 +382,26 @@ export function wordToChapters(
       else content.unshift(textNode(pendingCap, []));
       pendingCap = "";
     }
-    // An empty line (Word's Enter after a heading) neither opens a chapter nor closes a part line.
-    if (!hasText(content) && images.length === 0) continue;
+    // An empty line (Word's Enter after a heading) neither opens a chapter nor closes a part line. Between two
+    // paragraphs it parts scenes, and is kept; next to a title or a heading, it is only their spacing.
+    if (!hasText(content) && images.length === 0) {
+      const last = (current as Building | null)?.nodes.at(-1);
+      if (last && last.type !== "heading" && level === null && !item.numbering && !isQuote(item)) emptyLines += 1;
+      continue;
+    }
     const target = chapter();
+    // Nor does one between two lines of a list or a quote break it in two.
+    const heads = level !== null && (article || (chapterLevel !== null && level > chapterLevel));
+    if (hasText(content) && (heads || (item.numbering ? lists.length > 0 : isQuote(item) && quote))) emptyLines = 0;
+    addEmptyLines(target);
 
     if (hasText(content)) {
-      if (level !== null && (article || (chapterLevel !== null && level > chapterLevel))) {
+      if (heads) {
         lists = [];
         quote = null;
         // Inside a chapter every heading is a subheading, as Heading 1 and 2 begin parts and chapters;
         // an article's own headings go back up the level they went down.
-        const headingAttrs = { ...paragraphAttrs(item), level: article ? Math.max(1, Math.min(3, level - 1)) : 3 };
+        const headingAttrs = { ...paragraphAttrs(item), level: article ? Math.max(1, Math.min(3, (level ?? 1) - 1)) : 3 };
         target.nodes.push({ type: "heading", attrs: headingAttrs, content });
       } else if (item.numbering) {
         quote = null;
@@ -422,27 +448,26 @@ export function wordToChapters(
 const normalTitle = (value: string) => value.trim().toLowerCase();
 
 /**
- * Replaces the book's chapters with the imported ones. A chapter with the same title (or, failing
- * that, in the same place) keeps its id, status, synopsis, goal, part and language, so notes and
- * to-dos stay linked to it. A file that has parts (Pensieve's own) sets the parts.
+ * Replaces the book's chapters with the imported ones. A chapter with the same title (in the same part
+ * first, or, failing a title, in the same place) keeps its id, status, synopsis, goal, part and language, so
+ * notes and to-dos stay linked to it. A file that has parts (Pensieve's own) sets the parts. Each chapter
+ * is matched once: two imported ones given the same id were saved over each other, and one was lost.
  */
 export function replaceBookChapters(project: Writing, imported: ImportedChapter[], now = new Date().toISOString()): Writing {
   const existing = [...project.chapters].sort((a, b) => a.position - b.position);
   const used = new Set<string>();
-  const byTitle = new Map<string, Chapter>();
-  for (const chapter of existing) {
-    if (!byTitle.has(normalTitle(chapter.title))) byTitle.set(normalTitle(chapter.title), chapter);
-  }
-  const taken = (chapter: Chapter | undefined) => (chapter && !used.has(chapter.id) ? chapter : undefined);
-  const titled = imported.map((item) => taken(byTitle.get(normalTitle(item.title))));
-  titled.forEach((chapter) => chapter && used.add(chapter.id));
+  const matches: (Chapter | undefined)[] = imported.map(() => undefined);
+  const match = (fits: (item: ImportedChapter, chapter: Chapter, index: number) => boolean) =>
+    imported.forEach((item, index) => {
+      matches[index] ??= existing.find((chapter) => !used.has(chapter.id) && fits(item, chapter, index));
+      if (matches[index]) used.add(matches[index].id);
+    });
+  const sameTitle = (item: ImportedChapter, chapter: Chapter) => normalTitle(chapter.title) === normalTitle(item.title);
+  match((item, chapter) => item.part !== undefined && normalTitle(chapter.part) === normalTitle(item.part) && sameTitle(item, chapter));
+  match(sameTitle);
+  match((_, chapter, index) => chapter === existing[index]);
   const chapters = imported.map((item, index): Chapter => {
-    let match = titled[index];
-    if (!match) {
-      match = taken(existing[index]);
-      if (match) used.add(match.id);
-    }
-    const base = match ?? createChapter(project.id, item.title, index, now);
+    const base = matches[index] ?? createChapter(project.id, item.title, index, now);
     const part = item.part !== undefined ? { part: item.part } : {};
     return { ...base, title: item.title, position: index, contentJson: item.contentJson, plainText: item.plainText, ...part, updatedAt: now };
   });

@@ -385,12 +385,7 @@ function blocks(nodes: JsonNode[], ctx: Context, options: { quote?: boolean } = 
     } else if (node.type === "image") {
       out.push(picture(node, ctx));
     } else if (node.type === "horizontalRule") {
-      out.push(
-        new Paragraph({
-          border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: META, space: 1 } },
-          spacing: { before: 280, after: 280 },
-        }),
-      );
+      out.push(new Paragraph({ style: WORD_STYLES.rule }));
     } else if (node.type === "codeBlock") {
       const lines = (node.content ?? []).map((child) => child.text ?? "").join("").split("\n");
       out.push(
@@ -533,6 +528,16 @@ export function buildWordDocument(book: WordBook, look: WordLook, assets: WordAs
         // Word's Title, under a name that tells the importer this file came from Pensieve (or Hushed Tales, IMP-29).
         { id: WORD_STYLES.title, name: `${APP_NAME} Book Title`, basedOn: "Title", next: "Normal" },
         { id: WORD_STYLES.articleTitle, name: `${APP_NAME} Article Title`, basedOn: "Title", next: "Normal" },
+        {
+          id: WORD_STYLES.rule,
+          name: `${APP_NAME} Rule`,
+          basedOn: "Normal",
+          next: "Normal",
+          paragraph: {
+            border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: META, space: 1 } },
+            spacing: { before: 280, after: 280 },
+          },
+        },
         {
           id: WORD_STYLES.quote,
           name: "Quote",
