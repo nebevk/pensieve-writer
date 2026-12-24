@@ -21,6 +21,10 @@ export type FindHost = {
   writing: () => Writing | null;
   setWriting: (next: Writing) => void;
   shelf: () => Shelf | null;
+  /** The open project's id: the list and a replace belong to the project they were asked in. */
+  projectId: () => string;
+  /** Runs a change to the project after any under way, and holds a switch to another project or writing until it is done. */
+  oneAtATime: <T>(work: () => Promise<T>) => Promise<T>;
   /** Puts the page's text into the writing; saves the writing now. */
   captureEditor: () => void;
   save: () => Promise<void>;
@@ -89,9 +93,11 @@ export class PageFind {
       }, 120);
       return () => window.clearTimeout(timer);
     });
-    // The list reads the project, or every project, each time she turns to it.
+    // The list reads the project, or every project, each time she turns to it, and again when another project opens:
+    // left as it was, it showed the last project's places while Replace all would change this one's.
     $effect(() => {
       const scope = this.scope;
+      void host.projectId();
       if (!this.open || (scope !== "project" && scope !== "all")) return;
       untrack(() => void this.readSources(scope));
     });
@@ -163,7 +169,8 @@ export class PageFind {
   async replaceEvery() {
     this.notice = "";
     if (this.scope === "project") {
-      await this.#replaceInProject();
+      const project = this.#host.projectId();
+      await this.#host.oneAtATime(() => this.#replaceInProject(project));
       return;
     }
     const editor = this.#host.editor();
@@ -177,15 +184,19 @@ export class PageFind {
   /**
    * Replace all through This project (owner, 13 October): every writing's chapters, not their names nor the
    * notes. Each writing that changes is kept as an earlier version first, as Undo only reaches the page;
-   * the open writing changes where it is, its page in the editor.
+   * the open writing changes where it is, its page in the editor. Only in the project it was asked in, and no
+   * other project or writing opens until it is done: a writing would else be saved into the next project, or
+   * its page, opened with the words as they were, would save them back.
    */
-  async #replaceInProject() {
+  async #replaceInProject(asked: string) {
     const host = this.#host;
     const { query, replacement, options } = this;
+    if (!query.trim() || !asked || host.projectId() !== asked) return;
+    // The page's last words first, so the version kept before the replace has them.
+    host.captureEditor();
     const open = host.writing();
     const project = host.shelf();
-    if (!query.trim() || !open || !project) return;
-    host.captureEditor();
+    if (!open || !project) return;
     const now = new Date().toISOString();
     const replaced = (chapter: Chapter) => {
       const next = replaceInChapterText(chapter, query, replacement, options);

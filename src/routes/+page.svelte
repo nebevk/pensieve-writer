@@ -117,6 +117,8 @@
     writing: () => writing,
     setWriting: (next) => (writing = next),
     shelf: () => shelf,
+    projectId: () => projectId,
+    oneAtATime: (work) => oneAtATime(work),
     captureEditor: () => captureEditor(),
     save: async () => {
       autosave.schedule();

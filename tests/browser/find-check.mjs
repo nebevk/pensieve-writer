@@ -180,6 +180,24 @@ check("the selection bar's Find lists the project's places", (await until(`!!doc
 await page.run(`[...document.querySelectorAll(".ribbon button")].find((el) => el.getAttribute("aria-pressed") === "true" && (el.getAttribute("aria-label") === "Find" || el.textContent.trim() === "Find")).click(), true`);
 check("Find in the toolbar closes it again", await until(`!document.querySelector(".find-panel")`, 20));
 
+// This project's list, still open when another project opens from the library, becomes that project's.
+await page.clickText(".sidebar button, .sidebar [role=tab]", "Library");
+await page.key("f", "KeyF", 70, CTRL);
+await until(`!!document.querySelector(".find-panel")`);
+await page.clickText(".find-panel [role=radio]", "This project");
+await page.run(`(() => { const input = document.querySelector(".find-panel .field input"); input.focus(); input.select(); return true; })()`);
+await page.type("a");
+await listed("a");
+const listedBefore = (await rows())[0];
+const another = await page.run(`(() => { const row = [...document.querySelectorAll(".library button.tree-row.project")].find((el) => el.querySelector(".name")?.textContent.trim() === "Zgodbe ob reki"); row?.click(); return !!row; })()`);
+await until(`(document.querySelector(".titlebar .project")?.textContent ?? "").includes("Zgodbe")`, 120);
+check(
+  "This project's list follows her into the next project",
+  another && listedBefore.startsWith("# The Lantern series") && (await until(`(document.querySelector(".find-panel .results h3 .name")?.textContent ?? "").includes("Zgodbe ob reki")`)),
+  `${listedBefore} → ${(await rows())[0]}`,
+);
+await page.key("Escape", "Escape", 27);
+
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
 page.close();
