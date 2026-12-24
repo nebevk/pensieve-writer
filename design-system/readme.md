@@ -31,7 +31,7 @@ Pensieve is a minimalist desktop writing app for long-form work: books split int
 - `assets/brand/` — app icon per theme, favicon, phoenix mark (SVG). PNG/ICO exports live in `exports/icon/`
 - `guidelines/` — foundation specimen cards (colour, type, spacing, elevation, surfaces)
 - `ui_kits/desktop/` — click-through app: Home (theme switch, to-dos, notes, projects) → Write with chapter panel (To-dos / Notes toggles) → Notes → To-dos, Settings window with live theme switching
-- `SKILL.md` — agent skill wrapper
+- `.claude/skills/pensieve-design/SKILL.md` (at the project's root) — agent skill wrapper
 
 ## Content fundamentals
 

@@ -130,7 +130,6 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 |----|------|--------|-----|
 | **IMP-110** Dependencies | `npm audit` lists 7: vite critical, SvelteKit and mammoth high, mostly in the development server. mammoth reads her Word files, so it goes first. Node 20 here, 22 in SETUP and CI | Open | P2 |
 | **IMP-111** Leftovers | The spell-check trial page and its `probe_spellcheck` still ship; 11 unused strings; [review-plan.md](review-plan.md) is finished; the branches `docs/design-gaps` and `feat/0.3` are old; Hushed Tales is still 0.5.6 | Open | P3 |
-| **IMP-112** Rules for the AI agents | `.cursor/rules` isn't read by Claude Code, and some of it is out of date (the themes, Slovenian spell check, "not distributed", Context7); the design skill sits where Claude Code doesn't look. The changes were proposed on 24 December | Asks the owner | P3 |
 
 ## Known differences from the design system
 

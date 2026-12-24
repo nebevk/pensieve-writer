@@ -47,7 +47,7 @@ errors, and text still saves after a forced close.
 
 ## For coding agents
 
-`AGENTS.md` holds the project's rules, and `.cursor/rules/` the detailed ones: data safety, the cozy
+`AGENTS.md` holds the project's rules, and `.claude/rules/` the detailed ones: data safety, the cozy
 interface's speed budget, languages and spell check, and Tauri and Rust. `.cursor/mcp.json` sets up
 Context7 (current Tauri, Svelte and TipTap docs) and a Tauri MCP server; the latter needs a debug-only bridge
 plugin in the app, which isn't installed.
