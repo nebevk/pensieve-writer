@@ -34,16 +34,37 @@ const STOP = `(() => {
   for (let up = el.parentElement, depth = 0; up && depth < 3 && !ring; up = up.parentElement, depth += 1) ring = lit(getComputedStyle(up)) && up.matches(":focus-within");
   return { tag: el.tagName.toLowerCase(), name: name.slice(0, 40), at: Math.round(r.left) + "," + Math.round(r.top), shown, ring, inWindow: !!el.closest(".window") };
 })()`;
+// The first control after the page she writes on.
+const LEAVE_PAGE = `(() => {
+  const editor = document.querySelector(".paper .ProseMirror");
+  const next = [...document.querySelectorAll("button, input, select, textarea, a[href], [tabindex]")].find(
+    (el) => editor.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING && !el.disabled && el.tabIndex >= 0 && el.checkVisibility({ visibilityProperty: true }),
+  );
+  next?.focus();
+  return !!next;
+})()`;
 const walk = async (max = 90) => {
   await page.run(`(document.activeElement?.blur?.(), true)`);
   const stops = [];
+  let pastPage = false;
   for (let index = 0; index < max; index += 1) {
     await page.key("Tab", "Tab", 9);
     await sleep(60);
     const stop = await page.run(STOP);
     if (!stop) continue;
     const key = `${stop.tag}|${stop.name}|${stop.at}`;
-    if (stops.some((seen) => seen.key === key)) break;
+    if (stops.some((seen) => seen.key === key)) {
+      // Tab stays on the page she writes on, so what she types next is never lost: the walk goes on past it, as
+      // she would with a click; Shift+Tab is its way out by keyboard (checked below).
+      if (pastPage || !(await page.run(`!!document.activeElement?.closest(".paper .ProseMirror")`))) break;
+      pastPage = true;
+      if (!(await page.run(LEAVE_PAGE))) break;
+      const next = await page.run(STOP);
+      const nextKey = `${next.tag}|${next.name}|${next.at}`;
+      if (stops.some((seen) => seen.key === nextKey)) break;
+      stops.push({ ...next, key: nextKey });
+      continue;
+    }
     stops.push({ ...stop, key });
   }
   return stops;
@@ -89,6 +110,17 @@ await page.clickText(".home button", "Nadaljuj s pisanjem");
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 await sleep(800);
 await view("Write", 50);
+// Tab on the page types nothing and keeps the keyboard; Shift+Tab leaves it.
+await page.run(`(document.querySelector(".paper .ProseMirror").focus(), true)`);
+const onPage = () => page.run(`!!document.activeElement?.closest(".paper .ProseMirror")`);
+const pageText = () => page.run(`document.querySelector(".paper .ProseMirror").textContent`);
+const textBefore = await pageText();
+await page.key("Tab", "Tab", 9);
+await sleep(100);
+check("Tab on the page keeps the keyboard there and changes nothing", (await onPage()) && (await pageText()) === textBefore);
+await page.key("Tab", "Tab", 9, 8);
+await sleep(100);
+check("Shift+Tab leaves the page", !(await onPage()) && (await page.run(`document.activeElement !== document.body`)));
 await page.click('.ribbon button[aria-label="Plošča z zapiski"]');
 await sleep(600);
 await view("Write with the notes panel", 50);

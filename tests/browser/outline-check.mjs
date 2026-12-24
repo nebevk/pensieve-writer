@@ -109,10 +109,15 @@ await page.key("Enter", "Enter", 13);
 await sleep(600);
 check("a double click on a title renames the chapter", (await titles())[0] === "Zadnji vlak domov", JSON.stringify(await titles()));
 
-// A synopsis written here is kept.
-await page.run(`(() => { const area = document.querySelectorAll(".outline .item .synopsis")[0]; area.focus(); area.value = "Vlak odpelje brez Marte."; area.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
-await sleep(800);
-check("a synopsis written in Oris is kept", (await items())[0].synopsis === "Vlak odpelje brez Marte.");
+// A synopsis is saved as she writes it, without leaving its field, the caret where she is typing.
+const inFile = () => page.run(`(() => { const db = [...__PV_HARNESS__.books.entries()].find(([key]) => /reki/i.test(key))?.[1]; return db?.exec("SELECT synopsis FROM chapters WHERE title = 'Zadnji vlak domov'")[0]?.values[0][0] ?? ""; })()`);
+await page.run(`(() => { const area = document.querySelectorAll(".outline .item .synopsis")[0]; area.focus(); area.select(); return true; })()`);
+await page.type("Vlak brez Marte.");
+await page.run(`(() => { document.activeElement.setSelectionRange(5, 5); return true; })()`);
+await page.type("odpelje ");
+await sleep(3200);
+check("a synopsis written in Oris is saved while she is still in its field", (await inFile()) === "Vlak odpelje brez Marte.", await inFile());
+check("with the caret still where she types", await page.run(`document.activeElement.classList.contains("synopsis") && document.activeElement.selectionStart === 13`), await page.run(`String(document.activeElement.selectionStart)`));
 
 // The list.
 await page.mouse(".outline .switch button", "Seznam");

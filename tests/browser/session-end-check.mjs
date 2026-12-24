@@ -57,6 +57,17 @@ await sleep(300);
 await page.clickText(".window button[role=radio]", "Slovenščina");
 check("and in Slovenian when she reads Slovenian", await until(`window.__PV_HARNESS__.sessionReason === "Pensieve shranjuje vaše besede"`, 40), await page.run(`window.__PV_HARNESS__.sessionReason`));
 
+// A field that saves as she leaves it (a chapter's part, in the outline): what is in it goes in too.
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+await page.clickText(".titlebar [role=tab]", "Oris");
+await until(`!!document.querySelector(".outline .fields input")`);
+await page.run(`(document.querySelector(".outline .fields input").focus(), true)`);
+await page.type("Prvi del");
+await sessionEnding();
+const PART = `window.__PV_HARNESS__.books.get(${JSON.stringify(`sqlite:${FIRST}`)}).exec("SELECT part FROM chapters")[0]?.values.flat().join()`;
+check("a field she is still in is saved before Windows goes on", await until(`${PART}.includes("Prvi del") && window.__PV_HARNESS__.sessionSaved === 3`, 60), await page.run(PART));
+
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
 page.close();

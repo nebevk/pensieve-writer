@@ -27,7 +27,8 @@
     /** A writing in chapters can have more; a one-page writing can't. */
     canAdd?: boolean;
     onLayout: (layout: OutlineLayout) => void;
-    onUpdate: (id: string, patch: Partial<Chapter>) => void;
+    /** `typing`: she is still writing it, so it is saved at her pause. */
+    onUpdate: (id: string, patch: Partial<Chapter>, typing?: boolean) => void;
     /** The dragged chapter takes the target's place, as in the chapter list. */
     onReorder: (draggedId: string, targetId: string) => void;
     /** The chapter on the page, in Write. */
@@ -232,7 +233,7 @@
             value={chapter.synopsis}
             placeholder={t("synopsisHint")}
             aria-label={t("synopsis")}
-            onchange={(event) => onUpdate(chapter.id, { synopsis: (event.currentTarget as HTMLInputElement).value })}
+            oninput={(event) => onUpdate(chapter.id, { synopsis: event.currentTarget.value }, true)}
           />
         {:else}
           <textarea
@@ -241,7 +242,7 @@
             value={chapter.synopsis}
             placeholder={t("synopsisHint")}
             aria-label={t("synopsis")}
-            onchange={(event) => onUpdate(chapter.id, { synopsis: (event.currentTarget as HTMLTextAreaElement).value })}
+            oninput={(event) => onUpdate(chapter.id, { synopsis: event.currentTarget.value }, true)}
           ></textarea>
         {/if}
         <div class="fields">

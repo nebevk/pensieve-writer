@@ -456,6 +456,7 @@
           event.preventDefault();
           // Her words and notes saved as they are now; what went wrong, if anything did.
           const saveLastWords = async () => {
+            leaveField();
             let failure: unknown = null;
             await flushNoteSave().catch((error: unknown) => (failure ??= error));
             await autosave.flush().catch((error: unknown) => (failure ??= error));
@@ -1397,11 +1398,18 @@
     if (writingWords !== before) prefs = { ...prefs, dayStartWords: prefs.dayStartWords + (writingWords - before) };
   }
 
-  function updateChapterMeta(id: string, patch: Partial<Chapter>) {
+  /** A chapter's details; while she is `typing` one (its summary in the outline), it is saved at her pause, as the page is. */
+  function updateChapterMeta(id: string, patch: Partial<Chapter>, typing = false) {
     if (!writing) return;
     writing = patchChapter(writing, id, patch);
     autosave.schedule();
-    void autosave.flush().catch(() => undefined);
+    if (!typing) void autosave.flush().catch(() => undefined);
+  }
+
+  /** A field hands over what was typed in it when the keyboard leaves it (a part's name, a goal): it leaves now, as Pensieve is about to close. */
+  function leaveField() {
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
   }
 
   /** Saves the notes and the page first; when that fails, the page's words as they are on screen go out all the same (ARCH-1). */
@@ -1522,6 +1530,7 @@
 
   /** Windows is ending the session: her words saved, or kept in a rescue copy, then Pensieve may close (ARCH-23). */
   async function saveForSessionEnd() {
+    leaveField();
     let failure: unknown = null;
     await flushNoteSave().catch((error: unknown) => (failure ??= error));
     await autosave.flush().catch((error: unknown) => (failure ??= error));
@@ -1964,8 +1973,9 @@
     }
   }
 
-  /** The Quick idea window, open from anywhere with Ctrl+Shift+N. */
+  /** The Quick idea window, open from anywhere with Ctrl+Shift+N, and what is written in it: still there if it closed before she kept it. */
   let quickIdeaOpen = $state(false);
+  let ideaDraft = $state("");
 
   /** A quick idea, kept among the open project's Ideas without leaving what she is doing (owner, 12 October). */
   async function addIdea(text: string): Promise<boolean> {
@@ -2993,7 +3003,7 @@
   {/if}
   {#if quickIdeaOpen && QuickIdeaPart.current}
     {@const QuickIdea = QuickIdeaPart.current}
-    <QuickIdea project={shelf?.title ?? ""} onSave={addIdea} onClose={() => (quickIdeaOpen = false)} />
+    <QuickIdea bind:text={ideaDraft} project={shelf?.title ?? ""} onSave={addIdea} onClose={() => (quickIdeaOpen = false)} />
   {/if}
   {#if saveTrouble && SaveTroublePart.current}
     {@const SaveTrouble = SaveTroublePart.current}

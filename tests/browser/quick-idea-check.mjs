@@ -71,6 +71,36 @@ await until(`!document.querySelector(".window")`);
 await sleep(300);
 check("kept from the page, said in the status bar", (await page.run(`document.body.innerText.includes("Saved among the ideas of")`)) && (await ideaRows()).some((row) => row[0] === "Most čez Savo"));
 
+// Closed before it was kept: the words are still there the next time, the keyboard after them (NT-9).
+const draft = () => page.run(`(() => { const el = document.querySelector(".window textarea"); return el ? { text: el.value, caret: el.selectionStart } : null; })()`);
+await page.key("N", "KeyN", 78, CTRL_SHIFT);
+await until(`!!document.querySelector(".window textarea")`);
+await page.type("Žena v rdečem");
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+await sleep(200);
+await page.key("N", "KeyN", 78, CTRL_SHIFT);
+await until(`!!document.querySelector(".window textarea")`);
+await sleep(200);
+const left = await draft();
+check("words left with Escape are still there when it opens again, the caret after them", left?.text === "Žena v rdečem" && left.caret === left.text.length, JSON.stringify(left));
+await page.type(" plašču");
+await page.key("Enter", "Enter", 13);
+await until(`!document.querySelector(".window")`);
+await sleep(300);
+check("and are kept whole", (await ideaRows()).some((row) => row[0] === "Žena v rdečem plašču"), JSON.stringify(await ideaRows()));
+await page.key("N", "KeyN", 78, CTRL_SHIFT);
+await until(`!!document.querySelector(".window textarea")`);
+check("once kept, the window opens empty", (await draft())?.text === "", JSON.stringify(await draft()));
+await page.type("Ne bo nič");
+await page.clickText(".window footer button", "Cancel");
+await until(`!document.querySelector(".window")`);
+await page.key("N", "KeyN", 78, CTRL_SHIFT);
+await until(`!!document.querySelector(".window textarea")`);
+check("Cancel lets the words go", (await draft())?.text === "", JSON.stringify(await draft()));
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+
 await page.click(".gear");
 await until(`!!document.querySelector(".window")`);
 await page.clickText(".window nav button", "Shortcuts");

@@ -3,10 +3,13 @@
   import { t } from "$lib/ui.svelte";
 
   let {
+    text = $bindable(""),
     project,
     onSave,
     onClose,
   }: {
+    /** What she has written: the page keeps it, so Escape or a click beside the window loses nothing. */
+    text?: string;
     /** The open project, whose Ideas the idea joins. */
     project: string;
     /** Keeps the idea; false when it couldn't be kept, and the window stays with what she wrote. */
@@ -15,7 +18,6 @@
   } = $props();
 
   const formId = $props.id();
-  let text = $state("");
   let busy = $state(false);
 
   async function save() {
@@ -23,7 +25,20 @@
     busy = true;
     const kept = await onSave(text);
     busy = false;
-    if (kept) onClose();
+    if (!kept) return;
+    text = "";
+    onClose();
+  }
+
+  /** Cancel is the one way out that lets the words go. */
+  function cancel() {
+    text = "";
+    onClose();
+  }
+
+  /** Words left here before: she writes on after them. */
+  function caretLast(field: HTMLTextAreaElement) {
+    field.setSelectionRange(field.value.length, field.value.length);
   }
 </script>
 
@@ -45,6 +60,7 @@
   >
     <!-- svelte-ignore a11y_autofocus -->
     <textarea
+      {@attach caretLast}
       bind:value={text}
       rows="4"
       placeholder={t("ideaPlaceholder")}
@@ -60,7 +76,7 @@
     <p class="hint">{t("ideaGoesTo", { project })}</p>
   </form>
   {#snippet foot()}
-    <button type="button" disabled={busy} onclick={onClose}>{t("cancel")}</button>
+    <button type="button" disabled={busy} onclick={cancel}>{t("cancel")}</button>
     <button type="submit" form={formId} class="primary" disabled={!text.trim() || busy}>{t("save")}</button>
   {/snippet}
 </Modal>
