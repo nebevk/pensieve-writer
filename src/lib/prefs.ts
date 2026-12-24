@@ -66,6 +66,11 @@ export type Prefs = {
   smoothTyping: boolean;
   /** Words said again close by, and very long sentences, marked on the page (the toolbar's Repetitions). */
   repetitions: boolean;
+  /**
+   * Eva's birthday as "month-day", for Home's wish (celebrations.ts), or "" for none. Written into prefs.json on her
+   * computer by hand: its date is in no code, installer or repository (owner, 24 December).
+   */
+  birthday: string;
   /** The list beside the page in Write: the chapter's to-dos, the notes it mentions, the word goals, or none. */
   panel: "" | "todos" | "notes" | "goals";
   sidebarView: SidebarView;
@@ -176,6 +181,7 @@ export const defaultPrefs = (): Prefs => ({
   typewriter: false,
   smoothTyping: true,
   repetitions: false,
+  birthday: "",
   panel: "",
   sidebarView: "chapters",
   outlineLayout: "grid",
@@ -233,6 +239,7 @@ function fromStored(raw: string): Prefs {
     welcomed: rest.welcomed !== false,
     smoothTyping: rest.smoothTyping !== false,
     repetitions: rest.repetitions === true,
+    birthday: monthAndDay(rest.birthday),
     keySounds: rest.keySounds === "typewriter" || rest.keySounds === "mechanical" || rest.keySounds === "soft" ? rest.keySounds : "off",
     keySoundVolume: typeof rest.keySoundVolume === "number" && Number.isFinite(rest.keySoundVolume) ? Math.min(1, Math.max(0, rest.keySoundVolume)) : 0.5,
     pomodoroFocus: minutes(rest.pomodoroFocus, 25, 5, 90),
@@ -252,6 +259,12 @@ function fromStored(raw: string): Prefs {
     knownProjects: Array.isArray(rest.knownProjects) ? rest.knownProjects.flatMap(knownFrom) : [],
     backupSignatures: { ...oldSignature, ...stringsFrom(rest.backupSignatures) },
   };
+}
+
+/** A day of the year as "7-3", however it was written ("07-03", say), or "" when it isn't one. */
+function monthAndDay(value: unknown): string {
+  const [, month, day] = /^\s*(\d{1,2})-(\d{1,2})\s*$/.exec(typeof value === "string" ? value : "") ?? [];
+  return Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= 31 ? `${Number(month)}-${Number(day)}` : "";
 }
 
 /** Whole minutes within the slider's range, or the default. */

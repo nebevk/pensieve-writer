@@ -14,6 +14,7 @@
   import { WRITER } from "$lib/writer";
   import { homeQuote, randomQuote } from "$lib/quotes";
   import { encouragementFor } from "$lib/encouragement";
+  import { celebrationOn } from "$lib/celebrations";
   import type { Task } from "$lib/storage/organize";
   import ChecklistItem from "./ChecklistItem.svelte";
   import BrandMark from "$lib/editor/BrandMark.svelte";
@@ -88,6 +89,8 @@
   const quote = $derived(homeQuote(quoteAt, ui.language));
   // A few words of encouragement after her greeting, for the time of day, a different line each time Home opens.
   const cheer = encouragementFor(new Date().getHours());
+  // On her name day and her birthday a wish takes their place, for as long as the day lasts.
+  const celebration = $derived(celebrationOn(now, prefs.birthday)?.[ui.language] ?? null);
   const SOUNDS: Record<Exclude<AmbienceName, "off">, { key: UiKey; icon: string }> = {
     rain: { key: "soundRain", icon: "rain" },
     fire: { key: "soundFireplace", icon: "fireplace" },
@@ -271,7 +274,11 @@
             <footer>{quote.reference}</footer>
           </blockquote>
           <!-- Then her greeting, small and in line with the verse, with a few words of encouragement where the chapter waiting was. -->
-          <h1 class="greeting"><strong>{hello(now)}</strong> {cheer[ui.language]}</h1>
+          {#if celebration}
+            <h1 class="greeting festive"><strong>{hello(now)}</strong> <span class="wish">{celebration.wish}</span> {celebration.words}</h1>
+          {:else}
+            <h1 class="greeting"><strong>{hello(now)}</strong> {cheer[ui.language]}</h1>
+          {/if}
         </div>
       </div>
       <div class="stats">
@@ -495,6 +502,19 @@
   .greeting strong {
     font-weight: 600;
     color: var(--pv-text);
+  }
+
+  /* On a day of her own the greeting is a little larger, and the wish in the look's accent; its two lines take no
+     more room than two of an ordinary day's, so Home still fits her laptop's screen. */
+  .greeting.festive {
+    margin-top: 10px;
+    font-size: 19px;
+    line-height: 1.35;
+  }
+
+  .greeting .wish {
+    font-weight: 600;
+    color: var(--pv-accent);
   }
 
   .verse footer {

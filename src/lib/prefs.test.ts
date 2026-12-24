@@ -32,6 +32,13 @@ describe("settings", () => {
     expect("lastBackupSignature" in loadSaved({ lastBackupSignature: old })).toBe(false);
   });
 
+  it("keep the birthday written into them by hand, and none when it isn't a day", () => {
+    expect(loadSaved(null).birthday).toBe("");
+    expect(loadSaved({ birthday: "7-3" }).birthday).toBe("7-3");
+    expect(loadSaved({ birthday: "07-03" }).birthday).toBe("7-3");
+    for (const wrong of ["", "3. 7.", "13-1", "0-5", "7-32", 73, null]) expect(loadSaved({ birthday: wrong }).birthday).toBe("");
+  });
+
   it("remember whether the list beside the page shows chapters or the library", () => {
     expect(loadSaved({ sidebarView: "library" }).sidebarView).toBe("library");
     expect(loadSaved({ sidebarView: "tree" }).sidebarView).toBe("chapters");
