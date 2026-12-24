@@ -1,7 +1,7 @@
 # Backlog
 
 What is still open: gaps against the design system (`design-system/`), suggested improvements, and checks
-to do by hand on Eva's laptop. Last reviewed 12 October 2026. What the app does is in
+to do by hand on Eva's laptop. Last reviewed 24 December 2026. What the app does is in
 [requirements.md](requirements.md); finished items are in the git history (the old `design-gaps.md` and
 `improvements.md`).
 
@@ -64,18 +64,79 @@ for a project that closed goes into a rescue copy for it, offered when it opens 
 snapshot kept before a change stays a week however many come after it, then the newest 20; at most 200),
 and ARCH-27 (a clock set back by a flat battery: the backup just written is never pruned, earlier versions
 are taken, kept and listed in the order they were made, and a last time in the future counts as due).
-Still open:
+ARCH-29 (a search across projects could close the connection of a project opened meanwhile) was confirmed in
+the SQL plugin's source and fixed on 24 December. Still open:
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
 | **ARCH-28** Backups after a new folder | Changing the backup folder keeps each project's "unchanged since" memory, so the new folder gets nothing until a project changes; projects she doesn't open are never backed up. Fix: forget it when the folder changes; maybe a one-time backup of every library project | Open | P2 |
-| **ARCH-29** Reading another project while it opens | `readProject` (search across projects, All projects in Ideas) opens another file outside the queue and closes it by its URL. If she opens that same project meanwhile, the close may shut the pool the open project uses, and saves fail until a restart (rescue copies still keep the text). Not verified against the SQL plugin's source. Fix: run it in `enqueue` and check the open path there | Suspected | P2 |
 | **ARCH-30** Small ones | Kept copies named to the second, so two erases of same-titled writings in one second keep one (`kept.ts`); "Moj disk" and other localized Drive names aren't seen as synced (`library.ts`); the picture cache is keyed by file path, so a project trashed and remade at that path in one session may skip storing a picture; Drive keeps 20 backups per project by count, two or three days of her writing (keep one a day for a month too); snapshots (up to 118 per writing, each with every note) and pictures only grow | Open | P3 |
 
 **Not checked:**
 
 - The laptop's real numbers: the typing check's are with the processor slowed four times (IMP-10).
 - How Drive for desktop locks files.
+
+## The review of 24 December 2026
+
+The whole app, its rules and its settings: read, tested on the real modules, and driven in the built app at
+1366×768. Nothing in the stack needs replacing. Its text-safety findings were fixed the same day, for 0.5.8:
+chapters of the same title when a document comes back from Word, scene breaks in Word files, what an earlier
+version keeps, ARCH-29, Replace all and find's list after a project switch, a start whose project won't open,
+words left in Quick idea, the Outline or a field, Tab on the page, and the restore guide's word counts. The
+rest, by what it touches; "read" means seen in the code only, not tried.
+
+**Saving, backups and releases**
+
+| ID | What | Status | Pri |
+|----|------|--------|-----|
+| **ARCH-31** Backups leave things out | A backup holds neither her personal dictionary nor where her ideas lie on the map (`readWholeProject`), so a project brought back on a new computer has lost both | Open | P2 |
+| **ARCH-32** Within the hour | Text written and wiped in one sitting, less than an hour after the last earlier version, is in none; Ctrl+Z has it only until she leaves the chapter (IMP-96). Fix: keep one too before a save that takes away much of a chapter | Open | P2 |
+| **ARCH-33** Updating | The page is closed for the whole download, with no cancel and no time limit (`updates.svelte.ts`; read). Fix: download first, close the page only to install | Open | P2 |
+| **ARCH-34** The release script | A file changed while `release.mjs` builds can end up in the signed installer without being in the tag (read). Fix: build from a clean copy of the commit, or stop when the files changed; run `cargo test` as well | Open | P2 |
+| **ARCH-35** A % in a project's name | The file's path goes into `sqlite:…` as it is, where %-codes are decoded, so a name such as "100%25" opens another file (read). Fix: write % as %25 in the three places that make the address | Open | P3 |
+| **ARCH-36** A backup as she closes | Closing while the hourly backup is already running joins that one, so the last words go into the project but not into that backup (read) | Open | P3 |
+| **ARCH-37** Small ones | Notes and to-dos restored while Write is open don't show until the project opens again (load the organizer in `versions.putBack` and `restoreContent`); a large backup or picture is read on the window's own thread (`read_backup_file`, `read_image_file`); Open another project takes any .db file, also one in a synced folder; a project folder copied in Explorer keeps its id, so the two count as one for backups | Open | P3 |
+
+**Writing**
+
+| ID | What | Status | Pri |
+|----|------|--------|-----|
+| **IMP-91** Typographic quotes and dashes | Quotes stay straight, and -- and ... stay as typed; Word turns them as she types. By the text's language; no automatic capitals either. The biggest gap for a novelist | Asks the owner: „…“ or »…« | P2 |
+| **IMP-92** Tab and the first line | Since 24 December Tab stays on the page and types nothing (in a list it moves the item in). What it should do: indent the paragraph's first line, as in Word, or put in a tab | Asks the owner | P2 |
+| **IMP-93** The floating bar covers her line | At the foot of a 1366×768 window the line she is typing lies under it. Fix: scroll so the line stays above the bar | Open | P2 |
+| **IMP-94** A date becomes a list | "12. junija" at the start of a paragraph turns into a numbered list, and every export numbers it from 1. Fix: only "1." starts a list, and a list keeps the number it starts at when exported | Open | P2 |
+| **IMP-95** Replace | It loses the capital ("Hiša" becomes "koča") and can drop a comment or a note link on the word. Fix: keep both | Open | P2 |
+| **IMP-96** Undo and her place | Going to another chapter or view and back forgets Undo and where she was (read) | Open | P2 |
+| **IMP-97** Slips on the page | The paragraph after a scene break stays centred; typing with a footnote selected replaces it; a comment grows when its words are copied, and shrinks through Word and back | Open | P2 |
+| **IMP-98** Documents in and out | A Word file whose title is a Heading 1 and whose chapters are Heading 2 comes in as one page; pictures pasted from Word keep an address on her disk and don't show; Markdown signs in her text aren't escaped on export; part names go only into Word; a duplicate is named "… copy" in Slovenian too | Open | P2 |
+| **IMP-99** Find and repetitions | Find misses a word beside curly quotes, or a phrase with a non-breaking or double space; Repetitions misses many Slovenian endings | Open | P3 |
+| **IMP-100** Word's other keys | Ctrl+Enter (a new page), Shift+F3 (capitals), F3, Ctrl+K, Ctrl+Space (plain text), Ctrl+Shift+Space; Ctrl+Alt+F for a footnote and the heading keys on a Slovenian keyboard; joining a chapter to the one before; who wrote a comment, and replies, for work with an editor | Open | P3 |
+
+**The interface**
+
+| ID | What | Status | Pri |
+|----|------|--------|-----|
+| **IMP-101** Faint small text | Measured: about 50 kinds of 10 to 12.5 px text across the themes are under 4.5:1, some 2.6:1; worst are Home's details, chapter counts and the ribbon's labels | Open | P2 |
+| **IMP-102** What Pensieve tells her | Notices show only in Write, so an idea saved from Home says nothing, and go after 3.5 seconds; errors that aren't about saving, a failed hourly backup too, read "Not saved", cut short; leaving Write flashes "Neshranjeno" and saves with nothing changed. Fix: one place for notices in every view, "Not saved" only when it is so | Open | P2 |
+| **IMP-103** Link a note won't close | Neither Escape nor a click beside it closes the toolbar's list of notes, and it covers Find | Open | P2 |
+| **IMP-104** Continue writing on a missing project | It says the project isn't there, but still opens Write, on another project (read) | Open | P2 |
+| **IMP-105** Small targets and the keyboard | Many buttons are 18 to 22 px (settings, language, the tree's +); a delete question starts on Delete; the arrows don't move within a set of choices; some windows lose the keyboard when what had it goes | Open | P3 |
+| **IMP-106** Mixed signals | SL/EN means the interface on Home and the text's language elsewhere; "Odprta opravila" shows finished ones too; the theme is chosen in three places; a project's own goals and language sit among Pensieve's settings; one switch is drawn two ways, about ten times over; Notes has Windows' blue checkboxes; "ODPRTO" runs into a long title on Home | Open | P3 |
+| **IMP-107** Room at 1366×768 | Book never shows a whole page; the first window is 800 px high, taller than her screen. The page stays bright in the dark themes, in Zen too: on purpose, but ask Eva | Open | P3 |
+| **IMP-108** Slovenian number forms | `pomodoroHint`, `pomodoroBreakNow`, `wordsToday` and `writingsAdded` are wrong for some numbers | Open | P3 |
+| **IMP-109** Small ones | Svelte reports `state_unsafe_mutation` in the selection bar; Move to…'s list can leave the screen; a message in Settings stays after it no longer holds; the question before joining chapters and the tip on the views describe how it used to be | Open | P3 |
+
+**Housekeeping**
+
+| ID | What | Status | Pri |
+|----|------|--------|-----|
+| **IMP-110** Dependencies | `npm audit` lists 7: vite critical, SvelteKit and mammoth high, mostly in the development server. mammoth reads her Word files, so it goes first. Node 20 here, 22 in SETUP and CI | Open | P2 |
+| **IMP-111** Leftovers | The spell-check trial page and its `probe_spellcheck` still ship; 11 unused strings; [review-plan.md](review-plan.md) is finished; the branches `docs/design-gaps` and `feat/0.3` are old; Hushed Tales is still 0.5.6 | Open | P3 |
+| **IMP-112** Rules for the AI agents | `.cursor/rules` isn't read by Claude Code, and some of it is out of date (the themes, Slovenian spell check, "not distributed", Context7); the design skill sits where Claude Code doesn't look. The changes were proposed on 24 December | Asks the owner | P3 |
+
+**For the owner to decide:** the quotes she uses (IMP-91), what Tab does (IMP-92), whether Pensieve goes on
+saying *vaš* to her (it suits Hushed Tales; it reads stiffly in an app made for her), and the rules (IMP-112).
 
 ## Known differences from the design system
 
@@ -140,8 +201,9 @@ itself. Most worth doing once on Eva's laptop, with the installed release:
     (a new writing); a picture dropped there is refused with a word, and nothing ever opens in Pensieve's place.
 15. **OpenDocument:** a manuscript saved by LibreOffice (.odt), with a footnote, a comment and a picture,
     brought in as a new writing: the checks use files made the way LibreOffice writes them, not one from it.
-14. **New project** from one of her real Word files, and from a folder of her Word and text files as one
-    book: the chapters come in order, with their headings, italics and pictures, and č, š, ž.
+16. **New project** from one of her real Word files, and from a folder of her Word and text files as one
+    book: the chapters come in order, with their headings, italics and pictures, the breaks between scenes,
+    and č, š, ž.
     Then paste a chapter of her manuscript from Word: its headings, italics, lists and footnotes come in, and
     nothing of Word's (the check uses Word's clipboard format, not her own Word).
-15. **Pages** (A4) on the long test book: no flicker while opening chapters and typing.
+17. **Pages** (A4) on the long test book: no flicker while opening chapters and typing.
