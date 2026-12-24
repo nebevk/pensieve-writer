@@ -138,6 +138,10 @@ const en = {
   // Writing page
   chapterText: "Chapter text",
   opening: "Opening…",
+  startFailedTitle: "Your project couldn't be opened",
+  startFailedText: "Another program may be using its file, or the file can't be reached just now. Try again, or open another project.",
+  startFailedProjects: "Your projects",
+  tryAgain: "Try again",
   noteFromSelection: "Make a note",
   selectedText: "Selected text",
   findInChapter: "Find in chapter",
@@ -937,6 +941,10 @@ const sl: Record<UiKey, string> = {
 
   chapterText: "Besedilo poglavja",
   opening: "Odpiranje …",
+  startFailedTitle: "Projekta ni bilo mogoče odpreti",
+  startFailedText: "Morda njegovo datoteko uporablja drug program ali pa trenutno ni dosegljiva. Poskusite znova ali odprite drug projekt.",
+  startFailedProjects: "Vaši projekti",
+  tryAgain: "Poskusi znova",
   noteFromSelection: "Ustvari zapisek",
   selectedText: "Izbrano besedilo",
   findInChapter: "Najdi v poglavju",

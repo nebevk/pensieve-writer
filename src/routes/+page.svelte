@@ -9,6 +9,7 @@
   import Icon from "$lib/editor/Icon.svelte";
   import TitleBar from "$lib/editor/TitleBar.svelte";
   import ZenBar from "$lib/editor/ZenBar.svelte";
+  import StartTrouble from "$lib/views/StartTrouble.svelte";
   import { wordsFor } from "$lib/editor/counts";
   import { PageFind } from "$lib/editor/pageFind.svelte";
   import { PersonalWords } from "$lib/editor/personalWords.svelte";
@@ -21,7 +22,7 @@
   import { APP_NAME } from "$lib/edition";
   import { SampleProjects } from "$lib/samples/sampleProjects";
   import { EarlierVersions } from "$lib/views/earlierVersions.svelte";
-  import { createChapter, createWriting, effectiveLanguage, type Chapter, type DocumentJson, type Shelf, type Writing, type WritingLanguage } from "$lib/model";
+  import { createChapter, effectiveLanguage, type Chapter, type DocumentJson, type Shelf, type Writing, type WritingLanguage } from "$lib/model";
   import { createAutosave, errorMessage, type SaveStatus } from "$lib/save/autosave";
   import { chaptersToPlain } from "$lib/export/document";
   import { Exports } from "$lib/export/exports";
@@ -96,7 +97,8 @@
   let activeId = $state<string | null>(null);
   let collapsed = $state(false);
   let saveStatus = $state<SaveStatus>({ state: "saved" });
-  let loadError = $state<string | null>(null);
+  // Why no project could be opened at the start; Home then offers to try again, or to open another.
+  let startError = $state("");
   let textEditor = $state<TiptapEditor | null>(null);
   // The chapter the open editor holds. Saving goes by this, not by the chapter picked in the list,
   // which can change a moment before the editor does.
@@ -426,28 +428,17 @@
 
     void (async () => {
       try {
-        try {
-          const stored = await loadPrefsFile();
-          if (!disposed && stored) {
-            // Browser storage holds them too, so the next start's first frame has them before the file is read.
-            savePrefs(stored);
-            prefs = stored;
-          } else if (!disposed) savePrefs(prefs);
-        } catch {
-          // Keep the settings already in this window if the file cannot be read.
-        }
-        await openAtStart();
-        if (disposed) return;
-        saveStatus = { state: "saved" };
-        rememberProject();
-      } catch (error) {
-        if (disposed) return;
-        loadError = errorMessage(error);
-        const draft = createWriting(t("untitled"), chapterTitle(ui.language, 1));
-        writing = draft;
-        activeId = draft.chapters[0]?.id ?? null;
-        saveStatus = { state: "error", message: loadError };
+        const stored = await loadPrefsFile();
+        if (!disposed && stored) {
+          // Browser storage holds them too, so the next start's first frame has them before the file is read.
+          savePrefs(stored);
+          prefs = stored;
+        } else if (!disposed) savePrefs(prefs);
+      } catch {
+        // Keep the settings already in this window if the file cannot be read.
       }
+      if (!disposed) await start();
+      if (disposed) return;
       requestIdleCallback(
         () => {
           for (const part of [EditorPart, CommentRailPart, NotesPart, TodosPart, SettingsPart, OutlinePart, BookPart, HistoryPart, NotePanePart, SelectionBarPart, NewProjectPart, QuickIdeaPart, SearchPart, IdeasPart, FindPart, SaveTroublePart]) {
@@ -1697,6 +1688,26 @@
   }
 
   /**
+   * Opens what was open last. When nothing opens there is no page to write on, whose words would have no
+   * file to go to: Home says why, and offers to try again or to open another project.
+   */
+  function start(): Promise<void> {
+    return oneAtATime(async () => {
+      // She opened another project while this waited its turn.
+      if (writing) return;
+      startError = "";
+      try {
+        await openAtStart();
+        saveStatus = { state: "saved" };
+        rememberProject();
+      } catch (error) {
+        startError = errorMessage(error);
+        void refreshLibrary();
+      }
+    });
+  }
+
+  /**
    * At the start, what was open last: that project and writing. A project that isn't where it was any
    * more is said so, and the library's first project opens instead. On a first start Pensieve makes the
    * library folder, with a first project in it that opens on the welcome page.
@@ -2343,6 +2354,8 @@
     onTheme={(theme) => (prefs = { ...prefs, theme })}
     onSearch={() => openSearch()}
     onSettings={() => {
+      // Its settings are the open project's too: with none open, there is nothing to show.
+      if (!writing) return;
       settingsSection = "Appearance";
       settingsReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       settingsOpen = true;
@@ -2829,7 +2842,18 @@
   {:else}
     <div class="alt home">
       {@render homeHeader()}
-      <p class="opening">{t("opening")}</p>
+      {#if startError}
+        <StartTrouble
+          message={startError}
+          projects={homeProjects}
+          onRetry={() => void start()}
+          onOpen={(path) => void openFromLibrary(path)}
+          onOpenAnother={() => void openAnotherProject()}
+          onNew={() => startProject()}
+        />
+      {:else}
+        <p class="opening">{t("opening")}</p>
+      {/if}
     </div>
   {/if}
   {#if welcomeShown && WelcomePart.current}
