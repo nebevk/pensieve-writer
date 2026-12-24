@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { plural, t } from "$lib/ui.svelte";
+  import { plural, t, ui } from "$lib/ui.svelte";
   import { onDestroy, onMount } from "svelte";
   import { Editor, type JSONContent } from "@tiptap/core";
   import { Selection } from "@tiptap/pm/state";
@@ -16,6 +16,7 @@
   import { ChapterPage, bodyText } from "./chapterPage";
   import { Pagination, setSheet, type SheetGeometry } from "./pagination";
   import { UndoSteps } from "./undoSteps";
+  import { SmartTyping } from "./smartTyping";
   import { SmoothTyping, refreshSmoothTyping } from "./smoothTyping";
   import { RepetitionMarks, refreshRepetitions } from "./repetitions";
   import { FindMarks, type Found } from "./findMarks";
@@ -97,6 +98,7 @@
   let keysSound: KeySoundStyle = "off";
   let keysVolume = 0.5;
   let smoothOn = false;
+  let textLang: WritingLanguage = "en";
   let repetitionsOn = false;
   // The sheet the editor was last told about, so a new one goes in only when it differs.
   let sheetApplied = "null";
@@ -105,6 +107,7 @@
     publish = onChange;
     notify = onActivity;
     const lang = language === "sl" ? "sl" : "en";
+    textLang = lang;
     typewriterOn = typewriter;
     liveOn = live;
     reportText = onText;
@@ -167,6 +170,7 @@
         Footnote,
         CommentMark,
         UndoSteps,
+        SmartTyping.configure({ isOn: () => ui.smartTyping, language: () => textLang }),
         ...(page
           ? [
               ChapterPage.configure({ titleHint: t("chapterTitleHint"), partHint: t("partTitleHint") }),

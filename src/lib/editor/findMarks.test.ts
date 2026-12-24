@@ -38,5 +38,14 @@ describe("Find on the page", () => {
     expect(found(doc, "1+1?")).toEqual(["1+1?"]);
     expect(found(doc, "[[mlin]]")).toEqual(["[[Mlin]]"]);
     expect(findPattern("a.b", ANY)?.test("axb")).toBe(false);
+    // Typed plain, quotes, dots and spaces find the ones on the page.
+    expect(findPattern('"Kam greš?" je', ANY)?.test("„Kam greš?“ je")).toBe(true);
+    expect(findPattern("don't", ANY)?.test("don’t")).toBe(true);
+    expect(findPattern("don’t", ANY)?.test("don't")).toBe(true);
+    expect(findPattern("potem...", ANY)?.test("Potem…")).toBe(true);
+    expect(findPattern("potem…", ANY)?.test("Potem...")).toBe(true);
+    expect(findPattern("čez reko", ANY)?.test("Čez\u00a0 reko")).toBe(true);
+    expect(findPattern("čez reko", ANY)?.test("čez\nreko")).toBe(false);
+    expect(findPattern("reka", { matchCase: false, wholeWord: true })?.test("„Reka“")).toBe(true);
   });
 });

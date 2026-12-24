@@ -101,14 +101,13 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
-| **IMP-91** Typographic quotes and dashes | Quotes stay straight, and -- and ... stay as typed; Word turns them as she types. By the text's language; no automatic capitals either. The biggest gap for a novelist | Asks the owner: „…“ or »…« | P2 |
 | **IMP-93** The floating bar covers her line | At the foot of a 1366×768 window the line she is typing lies under it. Fix: scroll so the line stays above the bar | Open | P2 |
 | **IMP-94** A date becomes a list | "12. junija" at the start of a paragraph turns into a numbered list, and every export numbers it from 1. Fix: only "1." starts a list, and a list keeps the number it starts at when exported | Open | P2 |
 | **IMP-95** Replace | It loses the capital ("Hiša" becomes "koča") and can drop a comment or a note link on the word. Fix: keep both | Open | P2 |
 | **IMP-96** Undo and her place | Going to another chapter or view and back forgets Undo and where she was (read) | Open | P2 |
 | **IMP-97** Slips on the page | The paragraph after a scene break stays centred; typing with a footnote selected replaces it; a comment grows when its words are copied, and shrinks through Word and back | Open | P2 |
 | **IMP-98** Documents in and out | A Word file whose title is a Heading 1 and whose chapters are Heading 2 comes in as one page; pictures pasted from Word keep an address on her disk and don't show; Markdown signs in her text aren't escaped on export; part names go only into Word; a duplicate is named "… copy" in Slovenian too | Open | P2 |
-| **IMP-99** Find and repetitions | Find misses a word beside curly quotes, or a phrase with a non-breaking or double space; Repetitions misses many Slovenian endings | Open | P3 |
+| **IMP-99** Repetitions | Repetitions misses many Slovenian endings | Open | P3 |
 | **IMP-100** Word's other keys | Ctrl+Enter (a new page), Shift+F3 (capitals), F3, Ctrl+K, Ctrl+Space (plain text), Ctrl+Shift+Space; Ctrl+Alt+F for a footnote and the heading keys on a Slovenian keyboard; joining a chapter to the one before; who wrote a comment, and replies, for work with an editor | Open | P3 |
 
 **The interface**

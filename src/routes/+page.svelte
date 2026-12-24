@@ -169,6 +169,7 @@
   let prefs = $state(startPrefs);
   // Set before the first paint, so a Slovenian interface never flashes English.
   ui.language = startPrefs.uiLanguage;
+  ui.smartTyping = startPrefs.smartTyping;
   let zen = $state(false);
   // Pages (Settings → Paper): the sheet the chapter is written on, or null for the continuous page,
   // which Zen always is. The editor says how many sheets the text fills.
@@ -383,6 +384,7 @@
     if (prefs.gentle) document.documentElement.dataset.gentle = "true";
     else delete document.documentElement.dataset.gentle;
     ui.language = prefs.uiLanguage;
+    ui.smartTyping = prefs.smartTyping;
     document.documentElement.lang = prefs.uiLanguage;
     savePrefs(prefs);
   });

@@ -70,6 +70,7 @@ said), Not started, Dropped. IDs are fixed; code comments and the backlog refer 
 | ED-14 | Comments on selected words, as in Word, written beside the page; a comment can become a to-do or a note; comments go to and from Word files | M | Done |
 | ED-15 | A small bar above selected text, as Word's mini toolbar, shown once the selection settles: bold, italic, underline and highlight; a comment; Make a note (a name becomes a note linked to those words, or is linked to the note of that name; a passage is quoted in a new note); and Find, which lists the words' places in the project. A title line offers only Find, Zen only the formatting. Ctrl+Shift+V pastes plain text | S | Done |
 | ED-16 | Repetitions (owner, 12 October), switched on in the toolbar's View group: a word said again within forty words (both times, and a long word in another form) is dotted under, and a sentence of more than forty words faintly tinted, each saying what it is when pointed at. Small words and the verbs of dialogue are left out; English and Slovenian, all on her computer. Off to start with, and hidden in Zen. Only what she sees is marked, at most 150 words at once, worked out when she pauses and not in the paragraph she types in, so typing stays as quick | S | Done |
+| ED-17 | Quotes, dashes and the ellipsis as she types, as in Word (owner, 24 December): „…“ and ‚…‘ in Slovenian text, “…” and ‘…’ in English, by the language of the text she is in, with ’ as the apostrophe; -- between spaces or at the start becomes –, between two words —, a hyphen between spaces –, and three dots …. Ctrl+Z right after takes only that back; pasted text stays as it is, and no letter is made a capital. Notes too. A switch in Settings → Appearance, on to start with. Find takes quotes, dots and spaces typed plain for the ones on the page | M | Done |
 
 ### 4.2 Projects, writings and chapters
 
@@ -267,7 +268,7 @@ The owner's decisions that shaped the app, newest first. Each replaced what the 
 design system said.
 
 - **24 Dec:** After a review of the whole app, what could lose her text goes first (0.5.8), the rest is in the
-  backlog. Tab on the page does what Word's does. Pensieve goes on speaking to Eva formally (*vaš*, not *tvoj*).
+  backlog. Her quotes are „…“, turned as she types, as in Word, and Tab on the page does what Word's does. Pensieve goes on speaking to Eva formally (*vaš*, not *tvoj*).
   Home wishes her well on her name day and her birthday, every year.
 - **14 Dec:** Every delete asks first, also one that can be put back: a writing going to Deleted (from its
   menu or the Delete key), a writing folder, a to-do, resetting the example books. The question says where the thing goes and how it comes

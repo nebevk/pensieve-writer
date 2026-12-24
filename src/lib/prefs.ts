@@ -64,6 +64,8 @@ export type Prefs = {
   typewriter: boolean;
   /** The caret glides and new letters ink in; its own switch, which Gentle mode leaves alone (owner, 9 October). */
   smoothTyping: boolean;
+  /** Quotes, dashes and the ellipsis turn as she types, as in Word (IMP-91). */
+  smartTyping: boolean;
   /** Words said again close by, and very long sentences, marked on the page (the toolbar's Repetitions). */
   repetitions: boolean;
   /**
@@ -180,6 +182,7 @@ export const defaultPrefs = (): Prefs => ({
   runningHead: true,
   typewriter: false,
   smoothTyping: true,
+  smartTyping: true,
   repetitions: false,
   birthday: "",
   panel: "",
@@ -238,6 +241,7 @@ function fromStored(raw: string): Prefs {
     // Settings kept from before the welcome are someone who knows Pensieve already.
     welcomed: rest.welcomed !== false,
     smoothTyping: rest.smoothTyping !== false,
+    smartTyping: rest.smartTyping !== false,
     repetitions: rest.repetitions === true,
     birthday: monthAndDay(rest.birthday),
     keySounds: rest.keySounds === "typewriter" || rest.keySounds === "mechanical" || rest.keySounds === "soft" ? rest.keySounds : "off",

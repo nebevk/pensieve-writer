@@ -1,6 +1,8 @@
 // Checks what the keys do on the page as in Word (owner, 24 December), with real keys, in Slovenian: Tab sets a
 // paragraph's first line in, then all of it, and Enter carries it on; Backspace and Shift+Tab take it back; further on
-// in a line Tab is a tab, and in a list a level. The indents are in the file, and in the Book.
+// in a line Tab is a tab, and in a list a level. The indents are in the file, and in the Book. Quotes, dashes and three
+// dots turn as she types (IMP-91), by the language of the text; Ctrl+Z takes only that back; what is pasted stays; a
+// note turns them too; the switch in Settings puts it off; and Find finds them typed plain.
 // Usage: node word-typing-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 
@@ -105,6 +107,67 @@ check("the Book sets it in as its own paragraphs, right under the title too", !!
 await page.clickText(".titlebar [role=tab]", "Pisanje");
 await until(`!!document.querySelector(".paper .ProseMirror p")`);
 await sleep(500);
+
+// Quotes, dashes and the ellipsis.
+await clearPage();
+await keys('"Kam greš?" je vprašala. "Rekla je \'pridi\'..." -- in šla - domov.');
+const said = async () => (await look()).at(-1).replace(/^[^|]*\|/, "");
+check("quotes, dashes and dots turn as she types, in Slovenian", (await said()) === "„Kam greš?“ je vprašala. „Rekla je ‚pridi‘…“ – in šla – domov.", await said());
+await page.shoot(`${shots}word-typing-quotes.png`);
+await enter();
+await keys('Rekel je "');
+check("(a quote just typed)", (await said()) === "Rekel je „", await said());
+await undo();
+check("Ctrl+Z right after takes only the turning back", (await said()) === 'Rekel je "', await said());
+await keys("Da");
+check("and it stays as she wants it", (await said()) === 'Rekel je "Da', await said());
+await enter();
+await page.type('Prilepljeno: "tako" -- in...');
+check("what comes in whole stays as it is", (await said()) === 'Prilepljeno: "tako" -- in...', await said());
+await enter();
+await keys("---");
+check("--- is still the line across the page", await page.run(`!!document.querySelector(".paper .ProseMirror hr")`), JSON.stringify(await look()));
+
+// Find, typed plain.
+await page.key("f", "KeyF", 70, 2);
+await until(`!!document.querySelector(".find-panel input, .find input")`);
+await sleep(200);
+await page.type('"kam greš?" je');
+await sleep(500);
+const marked = await page.run(`[...document.querySelectorAll(".pv-find")].map((el) => el.textContent).join("")`);
+check("Find finds them typed plain", marked === "„Kam greš?“ je", marked);
+await page.key("Escape", "Escape", 27);
+await sleep(300);
+
+await clearPage();
+
+// By the language of the text: the chapter's, turned with the badge.
+await page.click(".titlebar .lang");
+await sleep(300);
+await caretTo(0, 0);
+await keys('"Don\'t," she said--"go."');
+check("in English text they are English", (await said()) === "“Don’t,” she said—“go.”", await said());
+await page.click(".titlebar .lang");
+await sleep(300);
+await clearPage();
+
+// Off in Settings.
+await page.click(".gear");
+await until(`!!document.querySelector(".window nav")`);
+await page.clickText(".window nav button", "Videz");
+await sleep(300);
+const toggle = '.window [role=switch][aria-label="Tipografski narekovaji in pomišljaji"]';
+check("Settings has its switch, on to start with", (await page.run(`document.querySelector(${JSON.stringify(toggle)})?.getAttribute("aria-checked")`)) === "true");
+await page.run(`document.querySelector(${JSON.stringify(toggle)})?.scrollIntoView({ block: "center" }), true`);
+await sleep(200);
+await page.shoot(`${shots}word-typing-settings.png`);
+await page.click(toggle);
+await sleep(200);
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+await caretTo(0, 0);
+await keys('"Ne" -- res...');
+check("off, everything stays as typed", (await said()) === '"Ne" -- res...', await said());
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);

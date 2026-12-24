@@ -10,8 +10,11 @@ import {
   type UiLanguage,
 } from "./i18n";
 
-/** The interface language. The main page keeps it in step with Settings; everything shown reads it. */
-export const ui = $state<{ language: UiLanguage }>({ language: "en" });
+/**
+ * The interface language, which everything shown reads, and whether quotes and dashes turn as she types, for every
+ * editor open. The main page keeps both in step with Settings.
+ */
+export const ui = $state<{ language: UiLanguage; smartTyping: boolean }>({ language: "en", smartTyping: true });
 
 export const t = (key: UiKey, values?: Record<string, string | number>) => translate(ui.language, key, values);
 

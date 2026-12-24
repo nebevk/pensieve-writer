@@ -435,6 +435,12 @@
                 <span></span>
               </button>
             </div>
+            <div class="row">
+              <span>{t("smartTyping")} <em>· {t("smartTypingNote")}</em></span>
+              <button type="button" class="toggle" class:on={prefs.smartTyping} role="switch" aria-checked={prefs.smartTyping} aria-label={t("smartTyping")} onclick={() => onChange({ smartTyping: !prefs.smartTyping })}>
+                <span></span>
+              </button>
+            </div>
             <div class="row last">
               <span>{t("smoothTyping")} <em>· {t("smoothTypingNote")}</em></span>
               <button type="button" class="toggle" class:on={prefs.smoothTyping} role="switch" aria-checked={prefs.smoothTyping} aria-label={t("smoothTyping")} onclick={() => onChange({ smoothTyping: !prefs.smoothTyping })}>
