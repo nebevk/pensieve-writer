@@ -101,7 +101,6 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
-| **IMP-95** Replace | It loses the capital ("Hiša" becomes "koča") and can drop a comment or a note link on the word. Fix: keep both | Open | P2 |
 | **IMP-96** Undo and her place | Going to another chapter or view and back forgets Undo and where she was (read) | Open | P2 |
 | **IMP-97** Slips on the page | The paragraph after a scene break stays centred; typing with a footnote selected replaces it; a comment grows when its words are copied, and shrinks through Word and back | Open | P2 |
 | **IMP-98** Documents in and out | A Word file whose title is a Heading 1 and whose chapters are Heading 2 comes in as one page; pictures pasted from Word keep an address on her disk and don't show; Markdown signs in her text aren't escaped on export (a number at a line's start is); a list with letters or Roman numbers, pasted from the web, leaves with plain numbers; part names go only into Word; a duplicate is named "… copy" in Slovenian too | Open | P2 |

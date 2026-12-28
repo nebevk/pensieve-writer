@@ -65,7 +65,7 @@ describe("find", () => {
       { matchCase: false, wholeWord: false },
     );
     expect(next.count).toBe(2);
-    expect(next.plainText).toBe("dog dog");
+    expect(next.plainText).toBe("Dog dog");
   });
 });
 

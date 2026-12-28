@@ -1,9 +1,9 @@
 import { Extension } from "@tiptap/core";
-import type { Node as ProseNode } from "@tiptap/pm/model";
+import type { Mark, Node as ProseNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { onScreen, type Range } from "./onScreen";
-import { findPattern, type FindOptions } from "./findPattern";
+import { findPattern, marksOfNew, withCapitalsOf, type FindOptions } from "./findPattern";
 
 /**
  * Find on the page (owner, 13 October): every place the words are is marked, the one she is at more
@@ -165,6 +165,24 @@ export function stepMatch(view: EditorView, step: 1 | -1): Found {
   return foundOnPage(view.state);
 }
 
+/**
+ * Puts what she typed in for a match, as a saved chapter's replace does (find.ts): with its capitals (withCapitalsOf),
+ * its look, comments and links (marksOfNew). The editor's own insertText drops a comment or a link that ends with the
+ * words. Says where the new words end.
+ */
+export function putIn(tr: Transaction, match: Match, typed: string, options: FindOptions): number {
+  const words = withCapitalsOf(tr.doc.textBetween(match.from, match.to), typed, options);
+  const end = match.from + words.length;
+  const pieces: (readonly Mark[])[] = [];
+  tr.doc.nodesBetween(match.from, match.to, (node) => {
+    if (node.isText) pieces.push(node.marks);
+  });
+  tr.replaceWith(match.from, match.to, words ? tr.doc.type.schema.text(words, marksOfNew(pieces)) : []);
+  // Words that were selected leave the cursor after the new ones, as typing over them does.
+  if (words && !tr.selection.empty && tr.selection.to === end) tr.setSelection(TextSelection.create(tr.doc, end));
+  return end;
+}
+
 /** The match she is at becomes `replacement`, and the next one is found. Says whether there was one to replace. */
 export function replaceMatch(view: EditorView, replacement: string): boolean {
   const value = key.getState(view.state) ?? NONE;
@@ -176,9 +194,10 @@ export function replaceMatch(view: EditorView, replacement: string): boolean {
     searchPage(view, value.query, value.options);
     return false;
   }
-  const tr = view.state.tr.insertText(replacement, at.from, at.to);
+  const tr = view.state.tr;
+  const end = putIn(tr, at, replacement, value.options);
   const next = findMatches(tr.doc, value.query, value.options);
-  show(view, tr, { ...value, matches: next, current: firstFrom(next, at.from + replacement.length) });
+  show(view, tr, { ...value, matches: next, current: firstFrom(next, end) });
   return true;
 }
 
@@ -191,7 +210,7 @@ export function replaceEveryMatch(view: EditorView, replacement: string, start =
   const matches = findMatches(view.state.doc, query, options).filter((match) => match.from >= start);
   if (matches.length === 0) return 0;
   const tr = view.state.tr;
-  for (const match of [...matches].reverse()) tr.insertText(replacement, match.from, match.to);
+  for (const match of [...matches].reverse()) putIn(tr, match, replacement, options);
   const next = findMatches(tr.doc, query, options);
   show(view, tr, { query, options, matches: next, current: -1 });
   return matches.length;

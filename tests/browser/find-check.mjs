@@ -1,8 +1,9 @@
 // Checks Find (owner, 13 October): Ctrl+F opens it under the toolbar's lit Find; every match on the page is
 // marked, the one she is at counted ("2 of 4") and selected; Enter, Shift+Enter and the arrows go round;
-// Aa and ab; Ctrl+H's Replace and All, All taken back by one Ctrl+Z; This project and All projects list
-// the places project by project, a place opening on that very match; This project's All replaces in
-// every writing; the selection bar's Find lists the project; Escape closes it, marks and all.
+// Aa and ab; Ctrl+H's Replace and All, with the capitals, comments and links of the words they replace
+// (IMP-95), All taken back by one Ctrl+Z; This project and All projects list the places project by project, a
+// place opening on that very match; This project's All replaces in every writing, kept as it was first; the
+// selection bar's Find lists the project; Escape closes it, marks and all.
 // Usage: node --experimental-websocket find-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 
@@ -99,7 +100,7 @@ await sleep(200);
 check("Replace changes the one she is at and goes on round the page", (await counter()) === "1 of 3" && (await pageText()).includes("Rekač ni potok.") && before === "reka", `${await counter()} ${before}`);
 await page.clickText(".find-panel .replace button", "All");
 await sleep(300);
-check("All changes the rest, and says how many", (await pageText()).includes("potok je tekla. Ob reki je mlin. potok je velika. potokč ni potok.") && (await page.run(`document.querySelector(".find-panel .status")?.textContent.trim()`)) === "Replaced: 3", await page.run(`document.querySelector(".find-panel .status")?.textContent.trim()`));
+check("All changes the rest, with their capitals, and says how many", (await pageText()).includes("Potok je tekla. Ob reki je mlin. POTOK je velika. Potokč ni potok.") && (await page.run(`document.querySelector(".find-panel .status")?.textContent.trim()`)) === "Replaced: 3", await page.run(`document.querySelector(".find-panel .status")?.textContent.trim()`));
 check("nothing left to find says so", (await counter()) === "No matches", await counter());
 await page.key("Escape", "Escape", 27);
 const closed = await until(`!document.querySelector(".find-panel")`);
@@ -145,6 +146,29 @@ check(
   `${await title()} ${await counter()}`,
 );
 
+// Replace leaves what is on the words: Vera links to her note, and a comment ends with "in twelve years."
+const linked = () => page.run(`[...document.querySelectorAll(".paper [data-note-id]")].map((el) => el.textContent).join()`);
+const commented = () => page.run(`[...document.querySelectorAll(".paper [data-comment-id]")].map((el) => el.textContent).join()`);
+const onWords = `${await linked()} | ${await commented()}`;
+await page.key("h", "KeyH", 72, CTRL);
+await until(`!!document.querySelector(".find-panel .replace input")`, 20);
+for (const [words, typed] of [["vera", "mila"], ["in twelve years.", "for ten years."]]) {
+  await typeIn(".find-panel .field input", words);
+  await until(`document.querySelector(".paper .pv-find-current")?.textContent.toLowerCase() === ${JSON.stringify(words)}`, 40);
+  await typeIn(".find-panel .replace input", typed);
+  await page.clickText(".find-panel .replace button", "All");
+  await sleep(300);
+}
+check("a name replaced keeps its capital, and its link to the note", (await pageText()).includes("Mila answered") && (await linked()) === "Her grandmother,Mila", await linked());
+check("a comment stays on all of its words", (await commented()) === "She had not been back for ten years.", await commented());
+await page.key("Escape", "Escape", 27);
+await page.key("z", "KeyZ", 90, CTRL);
+await page.key("z", "KeyZ", 90, CTRL);
+await sleep(300);
+check("Ctrl+Z takes each All back, with the link and the comment", `${await linked()} | ${await commented()}` === onWords && onWords.includes("Vera"), `${await linked()} | ${await commented()}`);
+await page.key("f", "KeyF", 70, CTRL);
+await until(`!!document.querySelector(".find-panel")`);
+
 // This project: both of its writings; its All replaces in each, the names left as they are.
 await page.clickText(".find-panel [role=radio]", "This project");
 await page.run(`(() => { const input = document.querySelector(".find-panel .field input"); input.focus(); input.select(); return true; })()`);
@@ -158,6 +182,21 @@ check("from every writing in it", writings.size >= 2, JSON.stringify([...writing
 await page.run(`document.querySelector('.find-panel .replace-toggle').click(), true`);
 await until(`!!document.querySelector(".find-panel .replace input")`, 20);
 check("Replace there says what it changes", (await page.run(`document.querySelector(".find-panel .hint")?.textContent`)).startsWith("Replaces in this project's writings") && (await page.run(`[...document.querySelectorAll(".find-panel .replace button")].map((el) => el.textContent.trim()).join()`)) === "All");
+// In a chapter that isn't open, the capital and the comment on the last of the words stay too.
+const inFile = (query) => page.run(`[...window.__PV_HARNESS__.books.values()].flatMap((db) => { try { return db.exec(${JSON.stringify(query)})[0]?.values.flat() ?? []; } catch { return []; } })`);
+const versions = () => inFile("SELECT payload FROM snapshots WHERE kind = 'manual'");
+const versionsBefore = (await versions()).length;
+await typeIn(".find-panel .field input", "the fog came down at zidani most");
+await listed("the fog came down at zidani most");
+await typeIn(".find-panel .replace input", "it rained at Krško");
+await page.clickText(".find-panel .replace button", "All");
+await until(`document.querySelector(".find-panel .status")?.textContent.trim() === "Replaced: 1"`, 80);
+const fog = (await inFile("SELECT content_json FROM chapters WHERE title = 'Fog on the Sava'")).join("");
+check("All keeps the capital and the comment in a chapter that isn't open", fog.includes("It rained at Krško") && fog.includes("Is there fog here in late April?"), fog.slice(0, 260));
+const versionsNow = await versions();
+check("and first keeps the writing as it was", versionsNow.length === versionsBefore + 1 && versionsNow.at(-1).includes("Zidani Most"), `${versionsBefore} → ${versionsNow.length}`);
+await typeIn(".find-panel .field input", "the");
+await listed("the");
 await typeIn(".find-panel .replace input", "Beacon");
 await page.clickText(".find-panel .replace button", "All");
 await until(`(document.querySelector(".find-panel .status")?.textContent ?? "").startsWith("Replaced:")`, 120);

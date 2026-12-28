@@ -1,63 +1,65 @@
 import type { Chapter, DocumentJson } from "$lib/model";
-import { findPattern, type FindOptions } from "./findPattern";
+import { pageText } from "$lib/chapters/page";
+import { findPattern, marksOfNew, withCapitalsOf, type FindOptions } from "./findPattern";
 
-type Inline = { type: string; text?: string; content?: Inline[]; [key: string]: unknown };
+type Inline = { type: string; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Inline[]; [key: string]: unknown };
 
 /** What stands for anything in a line that isn't text (a footnote, a line break), as on the page. */
 const OBJECT = String.fromCharCode(0xfffc);
 
+/** A piece's marks to compare: by kind, as they needn't lie in the editor's own order. Two comments stay in theirs. */
+const looksOf = (node: Inline) => JSON.stringify([...(node.marks ?? [])].sort((a, b) => Number(a.type > b.type) - Number(a.type < b.type)));
+
 /**
- * One line's words replaced where the pattern finds them, as the page does: a match partly in bold is
- * found too, and its replacement takes the look of the match's first letter.
+ * One line's words replaced where the pattern finds them, as the page does: a match partly in bold is found too, and
+ * what `put` gives for it has the look of its first letter, and the comments and links on any of it (marksOfNew).
  */
-function replaceInLine(content: Inline[], pattern: RegExp, replacement: string): { content: Inline[]; count: number } {
+function replaceInLine(content: Inline[], pattern: RegExp, put: (found: string) => string): { content: Inline[]; count: number } {
   // The line's text, anything else in it one character, as on the page.
   let text = "";
-  const starts = content.map((node) => {
-    const start = text.length;
+  const pieces = content.map((node) => {
+    const from = text.length;
     text += node.type === "text" ? (node.text ?? "") : OBJECT;
-    return start;
+    return { node, from, to: text.length };
   });
-  const matches = [...text.matchAll(pattern)].map((match) => ({ from: match.index ?? 0, to: (match.index ?? 0) + match[0].length }));
+  const matches = [...text.matchAll(pattern)].map((match) => ({ from: match.index, to: match.index + match[0].length }));
   if (matches.length === 0) return { content, count: 0 };
   const out: Inline[] = [];
-  let next = 0;
-  content.forEach((node, index) => {
+  // Text that looks as the piece before it goes on in it, as the editor keeps it; none at all is left out.
+  const add = (node: Inline, value: string) => {
+    const before = out.at(-1);
+    if (value && before?.type === "text" && looksOf(before) === looksOf(node)) before.text += value;
+    else if (value) out.push({ ...node, text: value });
+  };
+  for (const { node, from, to } of pieces) {
     if (node.type !== "text") {
       out.push(node);
-      return;
+      continue;
     }
-    const value = node.text ?? "";
-    const start = starts[index];
-    let kept = "";
-    let offset = 0;
-    while (offset < value.length) {
-      const at = start + offset;
-      while (next < matches.length && matches[next].to <= at) next += 1;
-      const match = matches[next];
-      if (match && match.from <= at) {
-        if (match.from === at) kept += replacement;
-        offset = Math.min(value.length, match.to - start);
-      } else {
-        const end = match ? Math.min(value.length, match.from - start) : value.length;
-        kept += value.slice(offset, end);
-        offset = end;
+    let at = from;
+    for (const match of matches.filter((item) => item.from < to && item.to > from)) {
+      add(node, text.slice(at, match.from));
+      // The new words go in once, where their first letter was.
+      if (match.from >= from) {
+        const marks = marksOfNew(pieces.filter((piece) => piece.from < match.to && piece.to > match.from).map((piece) => piece.node.marks ?? []));
+        add(marks.length > 0 ? { ...node, marks } : node, put(text.slice(match.from, match.to)));
       }
+      at = match.to;
     }
-    if (kept) out.push({ ...node, text: kept });
-  });
+    add(node, text.slice(at, to));
+  }
   return { content: out, count: matches.length };
 }
 
-function replaceInNode(node: Inline, pattern: RegExp, replacement: string): { node: Inline; count: number } {
+function replaceInNode(node: Inline, pattern: RegExp, put: (found: string) => string): { node: Inline; count: number } {
   if (!node.content) return { node, count: 0 };
   if (node.content.some((child) => child.type === "text")) {
-    const line = replaceInLine(node.content, pattern, replacement);
+    const line = replaceInLine(node.content, pattern, put);
     return line.count > 0 ? { node: { ...node, content: line.content }, count: line.count } : { node, count: 0 };
   }
   let count = 0;
   const content = node.content.map((child) => {
-    const walked = replaceInNode(child, pattern, replacement);
+    const walked = replaceInNode(child, pattern, put);
     count += walked.count;
     return walked.node;
   });
@@ -76,11 +78,13 @@ export function replaceInChapterText(
 ): { contentJson: DocumentJson; plainText: string; count: number } {
   const pattern = findPattern(query, options);
   if (!pattern) return { contentJson: chapter.contentJson, plainText: chapter.plainText, count: 0 };
-  const walked = replaceInNode(chapter.contentJson as Inline, pattern, replacement);
+  const put = (found: string) => withCapitalsOf(found, replacement, options);
+  const walked = replaceInNode(chapter.contentJson as Inline, pattern, put);
   if (walked.count === 0) return { contentJson: chapter.contentJson, plainText: chapter.plainText, count: 0 };
   return {
     contentJson: walked.node as DocumentJson,
-    plainText: chapter.plainText.replace(pattern, () => replacement),
+    // Read from the text again, as the page's save does: a footnote between two of the words is nothing in the plain copy.
+    plainText: pageText(walked.node.content as Parameters<typeof pageText>[0]),
     count: walked.count,
   };
 }
