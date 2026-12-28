@@ -2,7 +2,9 @@
 // paragraph's first line in, then all of it, and Enter carries it on; Backspace and Shift+Tab take it back; further on
 // in a line Tab is a tab, and in a list a level. The indents are in the file, and in the Book. Quotes, dashes and three
 // dots turn as she types (IMP-91), by the language of the text; Ctrl+Z takes only that back; what is pasted stays; a
-// note turns them too; the switch in Settings puts it off; and Find finds them typed plain.
+// note turns them too; the switch in Settings puts it off; and Find finds them typed plain. A date stays as typed, and
+// so does a scene's * or # alone on its line; "1." and a space begin a list, which Backspace or Ctrl+Z right after takes
+// back (IMP-94).
 // Usage: node word-typing-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 
@@ -139,6 +141,32 @@ check("Find finds them typed plain", marked === "„Kam greš?“ je", marked);
 await page.key("Escape", "Escape", 27);
 await sleep(300);
 
+await clearPage();
+
+// A date, a scene's sign, and a numbered list.
+const lines = () => page.run(`[...document.querySelectorAll(".paper .ProseMirror > :is(p, ol, ul, h1, h3)")].map((el) => (el.tagName === "OL" ? "(" + el.start + ") " : "") + el.textContent).join(" / ")`);
+await keys("12. junija je prišel.");
+check("a date at the start stays as typed", (await lines()) === "12. junija je prišel.", await lines());
+for (const sign of ["*", "#"]) {
+  await enter();
+  await keys(sign);
+  await enter();
+  await keys("Zjutraj.");
+}
+check("so does a scene's * or # alone on its line, and the Enter after it", (await lines()) === "12. junija je prišel. / * / Zjutraj. / # / Zjutraj." && !(await page.run(`!!document.querySelector(".paper .ProseMirror > :is(ul, h1)")`)), await lines());
+await clearPage();
+await keys("12. junija je prišel.");
+await enter();
+await keys("1. ");
+check("1. and a space begin a list", (await lines()).includes(" / (1) "), await lines());
+await backspace();
+check("Backspace right after gives 1. back, at the end of the page too", (await lines()) === "12. junija je prišel. / 1. ", await lines());
+for (let key = 0; key < 3; key += 1) await backspace();
+await keys("1. ");
+await undo();
+check("and so does Ctrl+Z", (await lines()) === "12. junija je prišel. / 1. ", await lines());
+await keys("januarja");
+check("and what she types on stays", (await lines()) === "12. junija je prišel. / 1. januarja", await lines());
 await clearPage();
 
 // By the language of the text: the chapter's, turned with the badge.

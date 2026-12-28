@@ -3,9 +3,9 @@
   import { onDestroy, onMount } from "svelte";
   import { Editor, type JSONContent } from "@tiptap/core";
   import { Selection } from "@tiptap/pm/state";
-  import StarterKit from "@tiptap/starter-kit";
   import TextAlign from "@tiptap/extension-text-align";
   import type { DocumentJson, WritingLanguage } from "$lib/model";
+  import { Basics } from "./basics";
   import { FontMark, Highlight, ImageBlock, Indent, LinkMark, SizeMark, Superscript, TextColor } from "./marks";
   import { cleanWordHtml } from "./wordPaste";
   import { WordKeys } from "./wordKeys";
@@ -155,7 +155,7 @@
     editor = new Editor({
       element: host,
       extensions: [
-        StarterKit.configure({ link: false }),
+        Basics,
         TextAlign.configure({
           types: ["heading", "paragraph"],
         }),
