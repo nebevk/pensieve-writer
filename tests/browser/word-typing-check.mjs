@@ -151,6 +151,18 @@ await page.click(".titlebar .lang");
 await sleep(300);
 await clearPage();
 
+// Words selected take the other language, and with a second click the chapter's again (WIN-3).
+await caretTo(0, 0);
+await keys("Rekel je never mind in odšel.");
+await page.selectWords("never mind");
+await sleep(200);
+const english = () => page.run(`document.querySelector('.paper .ProseMirror [lang="en"]')?.textContent ?? ""`);
+await page.click(".titlebar .lang");
+check("words selected are marked as English", await until(`document.querySelector('.paper .ProseMirror [lang="en"]')?.textContent === "never mind"`), await english());
+await page.click(".titlebar .lang");
+check("and a second click gives them the chapter's language back", await until(`!document.querySelector('.paper .ProseMirror [lang="en"]')`, 20), await english());
+await clearPage();
+
 // Off in Settings.
 await page.click(".gear");
 await until(`!!document.querySelector(".window nav")`);

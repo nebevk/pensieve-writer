@@ -1610,8 +1610,9 @@
     updateChapterMeta(activeId, { language });
   }
 
+  /** The words selected in this language, or, all in it already, in the chapter's again. */
   function setSelectionLanguage(language: WritingLanguage) {
-    textEditor?.chain().focus().setMark("textLanguage", { lang: language }).run();
+    textEditor?.chain().focus().toggleMark("textLanguage", { lang: language }).run();
   }
 
   function onLanguageBadge() {

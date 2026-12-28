@@ -123,6 +123,7 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 | **IMP-107** Room at 1366×768 | Book never shows a whole page; the first window is 800 px high, taller than her screen. The page stays bright in the dark themes, in Zen too: on purpose, but ask Eva | Open | P3 |
 | **IMP-108** Slovenian number forms | `pomodoroHint`, `pomodoroBreakNow`, `wordsToday` and `writingsAdded` are wrong for some numbers | Open | P3 |
 | **IMP-109** Small ones | Svelte reports `state_unsafe_mutation` in the selection bar; Move to…'s list can leave the screen; the tip on the views describes how it used to be | Open | P3 |
+| **IMP-114** The language of words selected | SL/EN in the window bar shows the chapter's language also when words of the other one are selected, though WIN-3 has it show theirs; and what she types right after such words takes their language | Open | P3 |
 | **IMP-113** Texts that could say it better | Read in both languages with the new Settings, where what wasn't so is put right. Left, in Settings and elsewhere: the Word copy's two messages (`wordCopyForeign`, `wordCopyChanged`), a backup folder that can't be found (`errFolderForBackup`, worded in `backup.rs` too), the updater's own English after a Slovenian sentence (`updateCheckFailed`; read), backups called snapshots on the welcome page (`welcomeZen`), "Copy HTML" for what is meant for a blog, a match called both *ujemanje* and *zadetek*, and a file spoken of without its noun (`errOpenElsewhere`) | Open | P3 |
 
 **Housekeeping**
