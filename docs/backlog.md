@@ -90,7 +90,7 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
-| **ARCH-33** Updating | The page is closed for the whole download, with no cancel and no time limit (`updates.svelte.ts`; read). Fix: download first, close the page only to install | Open | P2 |
+| **ARCH-33** Updating | The page is closed for the whole download, with no cancel and no time limit (`updates.svelte.ts`; read), and begun on Home, the window's own buttons don't answer while it lasts (tried, 28 December). Fix: download first, close the page only to install | Open | P2 |
 | **ARCH-34** The release script | A file changed while `release.mjs` builds can end up in the signed installer without being in the tag (read). Fix: build from a clean copy of the commit, or stop when the files changed; run `cargo test` as well | Open | P2 |
 | **ARCH-35** A % in a project's name | The file's path goes into `sqlite:…` as it is, where %-codes are decoded, so a name such as "100%25" opens another file (read). Fix: write % as %25 in the three places that make the address | Open | P3 |
 | **ARCH-36** A backup as she closes | Closing while the hourly backup is already running joins that one, so the last words go into the project but not into that backup (read) | Open | P3 |
@@ -128,6 +128,7 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 | **IMP-114** The language of words selected | SL/EN in the window bar shows the chapter's language also when words of the other one are selected, though WIN-3 has it show theirs; and what she types right after such words takes their language | Open | P3 |
 | **IMP-113** Texts that could say it better | Read in both languages with the new Settings, where what wasn't so is put right. Left, in Settings and elsewhere: the Word copy's two messages (`wordCopyForeign`, `wordCopyChanged`), a backup folder that can't be found (`errFolderForBackup`, worded in `backup.rs` too), the updater's own English after a Slovenian sentence (`updateCheckFailed`; read), backups called snapshots on the welcome page (`welcomeZen`), "Copy HTML" for what is meant for a blog, a match called both *ujemanje* and *zadetek*, and a file spoken of without its noun (`errOpenElsewhere`) | Open | P3 |
 | **IMP-118** What is said, and when | "… and saving starts again" is said also where saving never stopped (a full disk in the backup folder, another project that won't open); errors Pensieve doesn't know go in English into Slovenian sentences (`localizeError`); Home's "Backup · just now" is about whichever project was backed up last; Back up now, pressed during an automatic backup, says nothing when that works; Earlier versions says there are none when its list couldn't be read; the same failure can be said twice at once; with the small toolbar, a notice of two lines covers 10 px of the top line while saving fails; a folder or project that can't be deleted, or a file that can't be opened, gives only the bare reason (`libraryDisk.ts`; read) | Open | P3 |
+| **IMP-119** The window bars, small ones | While saving fails, every new try, two seconds apart, says "Saving…" for as long as it takes, and with it takes the reason away and moves the tabs and the offer of a new version about 140 px aside and back (seen with a try of 300 ms; `flush` in `autosave.ts` could say nothing after a failure until one works); in English, Home's search reads "Search everyth…" in windows up to 1250 px, with room to spare beside it (`HomeHeader.svelte`: 196 px instead of 190) | Open | P3 |
 
 **Housekeeping**
 
@@ -135,6 +136,7 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 |----|------|--------|-----|
 | **IMP-110** Dependencies | `npm audit` lists 7: vite critical, SvelteKit and mammoth high, mostly in the development server. mammoth reads her Word files, so it goes first. Node 20 here, 22 in SETUP and CI | Open | P2 |
 | **IMP-111** Leftovers | The spell-check trial page and its `probe_spellcheck` still ship; 11 unused strings; [review-plan.md](review-plan.md) is finished; the branches `docs/design-gaps` and `feat/0.3` are old; Hushed Tales is still 0.5.6 | Open | P3 |
+| **IMP-120** Checks that click before Home is there | 30 places in 25 browser checks click right after a page opens, a fixed wait after; on a busy computer Home comes later, the click finds nothing and the check fails for no fault of the app (`book-check`, which waits now, and `restore-check`, 28 December). Fix: `open` in `cdp.mjs` waits until the window has drawn something | Open | P3 |
 
 ## Known differences from the design system
 
