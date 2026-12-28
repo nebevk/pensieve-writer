@@ -1,9 +1,13 @@
+import type { PersonalWord } from "$lib/editor/personalWords.svelte";
 import type { Writing } from "$lib/model";
 import type { Note, Task } from "./organize";
 import { t } from "$lib/ui.svelte";
 
 /** A writing in a backup: its text, and its place in the project. */
 export type BackupWriting = Writing & { folder: string; position: number; deletedAt?: string };
+
+/** Where an idea lies on the map. */
+export type IdeaPlace = { noteId: string; x: number; y: number };
 
 /** A backup of a whole project: every writing with its text, and the project's notes and to-dos. */
 export type BackupFile = {
@@ -14,6 +18,9 @@ export type BackupFile = {
   writings: BackupWriting[];
   notes: unknown[];
   tasks: unknown[];
+  /** Her own words for the spell checker, and where the ideas lie on the map; in backups since 0.5.9 (ARCH-31). */
+  personalWords?: PersonalWord[];
+  ideaPlaces?: IdeaPlace[];
   /** A rescue copy of what couldn't be saved (ARCH-1): its notes and to-dos are newer than the project's. */
   rescue?: boolean;
 };
@@ -31,6 +38,9 @@ export type BackupContent = {
   writings: BackupWriting[];
   notes: Note[];
   tasks: Task[];
+  /** Both empty in a backup from before 0.5.9, a rescue copy and a kept copy. */
+  personalWords: PersonalWord[];
+  ideaPlaces: IdeaPlace[];
   /** A rescue copy: notes and to-dos in it that the project has in an older version come back too. */
   rescue: boolean;
 };
@@ -81,7 +91,7 @@ export function parseBackup(text: string): BackupContent {
   } catch {
     throw new Error(t("errNotBackup"));
   }
-  type Saved = { kind?: unknown; format?: unknown; savedAt?: unknown; project?: Record<string, unknown>; writings?: unknown; notes?: unknown; tasks?: unknown; rescue?: unknown };
+  type Saved = { kind?: unknown; format?: unknown; savedAt?: unknown; project?: Record<string, unknown>; writings?: unknown; notes?: unknown; tasks?: unknown; personalWords?: unknown; ideaPlaces?: unknown; rescue?: unknown };
   const file = data as Saved | null;
   if (!file || file.kind !== "pensieve-backup" || !file.project || typeof file.project !== "object") {
     throw new Error(t("errNotBackup"));
@@ -102,6 +112,8 @@ export function parseBackup(text: string): BackupContent {
   writings = writings.filter((writing) => writing && Array.isArray(writing.chapters) && writing.chapters.length > 0);
   const notes = Array.isArray(file.notes) ? (file.notes as Note[]) : [];
   const tasks = Array.isArray(file.tasks) ? (file.tasks as Task[]) : [];
+  const words = Array.isArray(file.personalWords) ? (file.personalWords as PersonalWord[]) : [];
+  const places = Array.isArray(file.ideaPlaces) ? (file.ideaPlaces as IdeaPlace[]) : [];
   const rescue = file.rescue === true;
   // A rescue copy of notes and to-dos alone (refused as a switch ran, ARCH-25) has no writing; any other copy needs one.
   if (writings.length === 0 && !(rescue && notes.length + tasks.length > 0)) throw new Error(t("errNotBackup"));
@@ -124,6 +136,9 @@ export function parseBackup(text: string): BackupContent {
     })),
     notes,
     tasks,
+    // One that can't be read is passed over, never the whole file.
+    personalWords: words.filter((item) => (item?.language === "en" || item?.language === "sl") && typeof item.word === "string" && item.word !== ""),
+    ideaPlaces: places.filter((item) => typeof item?.noteId === "string" && Number.isFinite(item.x) && Number.isFinite(item.y)),
     rescue,
   };
 }

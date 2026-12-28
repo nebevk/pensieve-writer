@@ -13,6 +13,7 @@ import type {
 import { firstChapters, newWritingChapters } from "$lib/chapters/welcome";
 import { waitedLess } from "$lib/clock";
 import { wordsFor } from "$lib/editor/counts";
+import type { PersonalWord } from "$lib/editor/personalWords.svelte";
 import { translate } from "$lib/i18n";
 import { t, ui } from "$lib/ui.svelte";
 import type { Note, Task } from "./organize";
@@ -32,7 +33,7 @@ import {
   writingText,
   type SnapshotPayload,
 } from "./restore";
-import type { BackupContent, BackupWriting } from "./backupFile";
+import type { BackupContent, BackupWriting, IdeaPlace } from "./backupFile";
 
 /*
  * One file is one project. Its writings are the rows of the `projects` table (the name is older than
@@ -943,13 +944,15 @@ export function readProjectIdeas(path: string): Promise<IdeaText[]> {
  */
 const IDEA_PLACES = "CREATE TABLE IF NOT EXISTS idea_places (note_id TEXT PRIMARY KEY NOT NULL, x REAL NOT NULL, y REAL NOT NULL)";
 
+/** Every idea's place, in one order each time; none in a file where no idea was ever moved. */
+async function readPlacesWith(db: Database): Promise<IdeaPlace[]> {
+  if (!(await tableExists(db, "idea_places"))) return [];
+  const rows = await db.select<{ note_id: string; x: number; y: number }[]>("SELECT note_id, x, y FROM idea_places ORDER BY note_id");
+  return rows.map((row) => ({ noteId: row.note_id, x: Number(row.x), y: Number(row.y) }));
+}
+
 export function readIdeaPlaces(): Promise<Map<string, { x: number; y: number }>> {
-  return enqueue(async () => {
-    const db = await database();
-    await db.execute(IDEA_PLACES);
-    const rows = await db.select<{ note_id: string; x: number; y: number }[]>("SELECT note_id, x, y FROM idea_places");
-    return new Map(rows.map((row) => [row.note_id, { x: Number(row.x), y: Number(row.y) }]));
-  });
+  return enqueue(async () => new Map((await readPlacesWith(await database())).map(({ noteId, x, y }) => [noteId, { x, y }])));
 }
 
 /** Where ideas were put on the map, in one turn of the queue. */
@@ -1273,7 +1276,14 @@ async function putNewerNotesAndTasks(db: Database, notes: Note[] | undefined, ta
 }
 
 /** The whole open project, every writing with its text, for a Drive backup. */
-export function readWholeProject(): Promise<{ shelf: Shelf; writings: BackupWriting[]; notes: Note[]; tasks: Task[] }> {
+export function readWholeProject(): Promise<{
+  shelf: Shelf;
+  writings: BackupWriting[];
+  notes: Note[];
+  tasks: Task[];
+  personalWords: PersonalWord[];
+  ideaPlaces: IdeaPlace[];
+}> {
   return enqueue(async () => {
     const db = await database();
     const shelf = await readShelf(db);
@@ -1283,7 +1293,14 @@ export function readWholeProject(): Promise<{ shelf: Shelf; writings: BackupWrit
       // One with no chapters holds no text (a save cut short): a backup with it couldn't be read back.
       if (writing && writing.chapters.length > 0) writings.push({ ...writing, folder: outline.folder, position: outline.position, deletedAt: outline.deletedAt });
     }
-    return { shelf, writings, notes: await readNotesWith(db), tasks: await readTasksWith(db) };
+    return {
+      shelf,
+      writings,
+      notes: await readNotesWith(db),
+      tasks: await readTasksWith(db),
+      personalWords: await readWordsWith(db),
+      ideaPlaces: await readPlacesWith(db),
+    };
   });
 }
 
@@ -1294,7 +1311,7 @@ export function readWholeProject(): Promise<{ shelf: Shelf; writings: BackupWrit
  * writing it came from when the project has it, and otherwise comes in as a new writing; nothing else is
  * written over. Writings the backup doesn't have stay, and so do notes and to-dos it doesn't have. A rescue
  * copy's notes and to-dos also replace older versions of themselves, as its are the words that couldn't be saved.
- * Returns the id of the writing to open.
+ * Her own words and the ideas' places come after, on their own: joinWordsAndPlaces. Returns the id of the writing to open.
  */
 export function restoreFromBackup(backup: BackupContent): Promise<string> {
   return enqueue(async () => {
@@ -1344,17 +1361,46 @@ export function restoreFromBackup(backup: BackupContent): Promise<string> {
   });
 }
 
-export function listPersonalWords(): Promise<{ language: WritingLanguage; word: string }[]> {
+/** Rows of three values, all in one statement; what the table has already stays as it is. */
+async function addMissingRows(db: Database, into: string, rows: (string | number)[][]): Promise<void> {
+  if (rows.length === 0) return;
+  const marks = rows.map((_, index) => `($${index * 3 + 1}, $${index * 3 + 2}, $${index * 3 + 3})`);
+  await db.execute(`INSERT INTO ${into} VALUES ${marks.join(", ")} ON CONFLICT DO NOTHING`, rows.flat());
+}
+
+/**
+ * A backup's words and its ideas' places join the open project's (ARCH-31): what the project has stays, so a word added
+ * since is kept, and an idea lies where she last put it. Apart from restoreFromBackup, and after it, so a failure here
+ * leaves her text back. The places are tried even when the words fail.
+ */
+export function joinWordsAndPlaces(backup: BackupContent): Promise<void> {
   return enqueue(async () => {
-    const rows = await (
-      await database()
-    ).select<{ language: string; word: string }[]>(
-      `SELECT language, word FROM personal_words ORDER BY language, word`,
-    );
-    return rows
-      .filter((row) => row.language === "en" || row.language === "sl")
-      .map((row) => ({ language: row.language as WritingLanguage, word: row.word }));
+    const db = await database();
+    const now = new Date().toISOString();
+    try {
+      await addMissingRows(db, "personal_words (language, word, created_at)", backup.personalWords.map((item) => [item.language, item.word, now]));
+    } finally {
+      if (backup.ideaPlaces.length > 0) {
+        await db.execute(IDEA_PLACES);
+        // Another project's map goes whole under the one here: a card and the gap below its lowest (views/ideas.ts).
+        const rows = await db.select<{ lowest: number | null }[]>("SELECT MAX(y) AS lowest FROM idea_places WHERE note_id IN (SELECT id FROM notes)");
+        const lowest = rows[0]?.lowest ?? null;
+        const down = backup.projectId === openProjectId || lowest === null ? 0 : Number(lowest) + 128;
+        await addMissingRows(db, "idea_places (note_id, x, y)", backup.ideaPlaces.map((place) => [place.noteId, place.x, place.y + down]));
+      }
+    }
   });
+}
+
+async function readWordsWith(db: Database): Promise<PersonalWord[]> {
+  const rows = await db.select<{ language: string; word: string }[]>(`SELECT language, word FROM personal_words ORDER BY language, word`);
+  return rows
+    .filter((row) => row.language === "en" || row.language === "sl")
+    .map((row) => ({ language: row.language as WritingLanguage, word: row.word }));
+}
+
+export function listPersonalWords(): Promise<PersonalWord[]> {
+  return enqueue(async () => readWordsWith(await database()));
 }
 
 export function forgetPersonalWord(language: WritingLanguage, word: string): Promise<void> {

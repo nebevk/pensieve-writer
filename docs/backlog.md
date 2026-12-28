@@ -90,12 +90,11 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
-| **ARCH-31** Backups leave things out | A backup holds neither her personal dictionary nor where her ideas lie on the map (`readWholeProject`), so a project brought back on a new computer has lost both | Open | P2 |
 | **ARCH-33** Updating | The page is closed for the whole download, with no cancel and no time limit (`updates.svelte.ts`; read). Fix: download first, close the page only to install | Open | P2 |
 | **ARCH-34** The release script | A file changed while `release.mjs` builds can end up in the signed installer without being in the tag (read). Fix: build from a clean copy of the commit, or stop when the files changed; run `cargo test` as well | Open | P2 |
 | **ARCH-35** A % in a project's name | The file's path goes into `sqlite:…` as it is, where %-codes are decoded, so a name such as "100%25" opens another file (read). Fix: write % as %25 in the three places that make the address | Open | P3 |
 | **ARCH-36** A backup as she closes | Closing while the hourly backup is already running joins that one, so the last words go into the project but not into that backup (read) | Open | P3 |
-| **ARCH-37** Small ones | Notes and to-dos restored while Write is open don't show until the project opens again (load the organizer in `versions.putBack` and `restoreContent`); a large backup or picture is read on the window's own thread (`read_backup_file`, `read_image_file`); Open another project takes any .db file, also one in a synced folder; a project folder copied in Explorer keeps its id, so the two count as one for backups | Open | P3 |
+| **ARCH-37** Small ones | A large backup or picture is read on the window's own thread (`read_backup_file`, `read_image_file`); Open another project takes any .db file, also one in a synced folder; a project folder copied in Explorer keeps its id, so the two count as one for backups | Open | P3 |
 
 **Writing**
 
@@ -178,7 +177,7 @@ itself. Most worth doing once on Eva's laptop, with the installed release:
 6. **Earlier versions:** restore the open chapter (the page shows the older text and keeps it after typing),
    then delete a note and restore the whole book (it asks first, and the note comes back).
 7. **Backups:** pick a folder inside Google Drive, Back up now, then Settings → Backup & export → Restore
-   from a backup.
+   from a backup. Then bring the same file into a new project: a word from its dictionary isn't underlined there.
 8. **Word:** Settings → Backup & export → Word… for a book with parts, and open it in Word (the navigation pane shows parts,
    chapters and subheadings at 12 pt); bring it back with the writing's Bring back from Word.
 9. **Word copy:** choose a folder, type, switch windows (the copy updates); change it in Word and save

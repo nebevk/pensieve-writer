@@ -1,3 +1,4 @@
+import type { PersonalWord } from "$lib/editor/personalWords.svelte";
 import type { Shelf, Writing } from "$lib/model";
 import { chooseBackupFile, listBackups, readBackupFile } from "$lib/storage/backup";
 import type { BackupContent } from "$lib/storage/backupFile";
@@ -23,6 +24,8 @@ export type RestoresHost = {
   /** The open project's notes and to-dos, by id: a backup brings back only those it lacks. */
   noteIds: () => string[];
   taskIds: () => string[];
+  /** The open project's own words for the spell checker: a backup adds those it lacks. */
+  words: () => PersonalWord[];
   /** The backup folder chosen in Settings; empty for none. */
   backupFolder: () => string;
   /** Puts a backup, or a kept copy, back into the open project and opens what came back. */
@@ -142,12 +145,14 @@ export class Restores {
     }
   }
 
-  /** The one shown, writing by writing against the project now, and the notes and to-dos it would add. */
-  summary(): { rows: BackupRow[]; notes: number; tasks: number } | null {
+  /** The one shown, writing by writing against the project now, and the notes, to-dos and own words it would add. */
+  summary(): { rows: BackupRow[]; notes: number; tasks: number; words: number } | null {
     const backup = this.pending;
     if (!backup) return null;
     const writing = this.#host.writing();
-    return backupRows(backup, this.#host.shelf(), this.#host.noteIds(), this.#host.taskIds(), writing ? { id: writing.id, words: this.#host.writingWords() } : null, this.#texts);
+    const rows = backupRows(backup, this.#host.shelf(), this.#host.noteIds(), this.#host.taskIds(), writing ? { id: writing.id, words: this.#host.writingWords() } : null, this.#texts);
+    const have = new Set(this.#host.words().map((item) => `${item.language} ${item.word}`));
+    return { ...rows, words: backup.personalWords.filter((item) => !have.has(`${item.language} ${item.word}`)).length };
   }
 
   toggle(id: string) {

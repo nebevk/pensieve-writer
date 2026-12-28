@@ -314,6 +314,20 @@ describe("Drive backups", () => {
     expect(backup.tasks).toHaveLength(1);
   });
 
+  it("reads her words and the ideas' places back; one that can't be read is passed over, and an older backup has none (ARCH-31)", () => {
+    const old = backupFile({ id: "p1", title: "Reka", folders: [] }, [{ ...createWriting(), folder: "", position: 0 }], [], [], when);
+    expect(parseBackup(JSON.stringify(old))).toMatchObject({ personalWords: [], ideaPlaces: [] });
+    const now = {
+      ...old,
+      personalWords: [{ language: "sl", word: "Žerjavček" }, { language: "de", word: "Haus" }, { language: "en" }, null],
+      ideaPlaces: [{ noteId: "hisa", x: 40, y: 60 }, { noteId: "mlin", x: null, y: 60 }, { x: 1, y: 1 }, null],
+    };
+    const backup = parseBackup(JSON.stringify(now));
+    expect(backup.personalWords).toEqual([{ language: "sl", word: "Žerjavček" }]);
+    expect(backup.ideaPlaces).toEqual([{ noteId: "hisa", x: 40, y: 60 }]);
+    expect(backup.writings).toHaveLength(1);
+  });
+
   it("still reads a backup of one book, from before projects held several writings", () => {
     const book = createWriting();
     const old = {

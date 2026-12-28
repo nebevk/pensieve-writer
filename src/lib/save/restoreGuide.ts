@@ -69,5 +69,6 @@ export function changedRows(rows: BackupRow[]): string[] {
 /** The backup with only the writings she ticked; its notes and to-dos the project lacks come back either way. */
 export function onlyChosen(backup: BackupContent, chosen: string[]): BackupContent {
   const keep = new Set(chosen);
-  return { ...backup, writings: backup.writings.filter((writing) => keep.has(writing.id)) };
+  // With none ticked, the library's folders stay as they are too.
+  return { ...backup, writings: backup.writings.filter((writing) => keep.has(writing.id)), folders: keep.size > 0 ? backup.folders : [] };
 }

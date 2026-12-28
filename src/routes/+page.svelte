@@ -59,7 +59,7 @@
   import type { SearchHit, SearchSource } from "$lib/views/searchAll";
   import { otherCards, type IdeaCard } from "$lib/views/ideas";
   import { everyProject, readEach } from "$lib/views/everyProject";
-  import { addWriting, keepSnapshot, loadWriting, openShelf, readOpenShelf, readProjectIdeas, readProjectText, readWritingTexts, restoreFromBackup, setShelf, setWritingFields, sqliteStorage, type NewProject, type OpenedProject } from "$lib/storage/sqlite";
+  import { addWriting, joinWordsAndPlaces, keepSnapshot, loadWriting, openShelf, readOpenShelf, readProjectIdeas, readProjectText, readWritingTexts, restoreFromBackup, setShelf, setWritingFields, sqliteStorage, type NewProject, type OpenedProject } from "$lib/storage/sqlite";
   import { NotesStore } from "$lib/notes.svelte";
   import { Session } from "$lib/session.svelte";
   import type { Editor as TiptapEditor } from "@tiptap/core";
@@ -149,6 +149,7 @@
         writing = restored;
         keepToday(before);
         activeId = open(restored);
+        void loadOrganizer();
       }),
     fail: (message) => (saveStatus = { state: "error", message }),
   });
@@ -1501,6 +1502,7 @@
     },
     noteIds: () => notesStore.notes.map((note) => note.id),
     taskIds: () => notesStore.tasks.map((task) => task.id),
+    words: () => personalWords.list,
     backupFolder: () => prefs.backupFolder,
     restore: (backup) => restoreContent(backup),
     restored: () => {
@@ -1525,8 +1527,6 @@
       await restoreContent(offer.beside ? besideItsWriting(offer.backup) : offer.backup);
       await rescue.done(offer);
       view = "write";
-      // Its notes and to-dos show at once, also when Write was open already.
-      void loadOrganizer();
       notice(t("rescueBack"));
     } catch (error) {
       reportSaveError(errorMessage(error));
@@ -1596,8 +1596,13 @@
         prefs = { ...prefs, writingDay: dayKey(new Date(clock)), dayStartWords: writingWords - written };
       }
       resetWritingState();
-      activeId = restored.chapters[0]?.id ?? null;
+      if (!restored.chapters.some((chapter) => chapter.id === activeId)) activeId = restored.chapters[0]?.id ?? null;
       rememberProject();
+      // Last, with her text back already: when the words or the ideas' places can't be, it says so (ARCH-31).
+      await joinWordsAndPlaces(backup).catch((error: unknown) => notice(t("restoreLeftOut", { message: errorMessage(error) })));
+      // Windows on another computer hasn't her words. The panel shows the notes and to-dos that came back at once.
+      void personalWords.refresh();
+      void loadOrganizer();
     });
   }
 

@@ -80,13 +80,14 @@ export type BackupResult = {
 };
 
 /**
- * Writes a backup of the open project as it is saved: every writing, its notes and its to-dos. `lastOf` gives the
- * project's last backup's signature, to skip writing an identical copy, while the folder has one.
+ * Writes a backup of the open project as it is saved: every writing, its notes and its to-dos, her own words and where
+ * the ideas lie on the map. `lastOf` gives the project's last backup's signature, to skip writing an identical copy,
+ * while the folder has one.
  */
 export async function writeBackup(folder: string, lastOf: (projectId: string) => string = () => ""): Promise<BackupResult> {
-  const { shelf, writings, notes, tasks } = await readWholeProject();
+  const { shelf, writings, notes, tasks, personalWords, ideaPlaces } = await readWholeProject();
   const project = { id: shelf.projectId, title: shelf.title, folders: shelf.folders };
-  const signature = backupSignature(project.id, { project, writings, notes, tasks });
+  const signature = backupSignature(project.id, { project, writings, notes, tasks, personalWords, ideaPlaces });
   const last = lastOf(project.id);
   // Passed over only with a backup of it in the folder. One emptied gets a new one, and one that can't be reached
   // (Google Drive isn't running, say) fails below and says so, rather than count as backed up.
@@ -94,7 +95,7 @@ export async function writeBackup(folder: string, lastOf: (projectId: string) =>
     return { path: null, signature, projectId: project.id };
   }
   const savedAt = new Date().toISOString();
-  const contents = JSON.stringify(backupFile(project, writings, notes, tasks, savedAt));
+  const contents = JSON.stringify({ ...backupFile(project, writings, notes, tasks, savedAt), personalWords, ideaPlaces });
   const path = await invoke<string>("write_backup", {
     folder,
     filename: backupFileName(project.id, savedAt),

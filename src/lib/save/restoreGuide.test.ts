@@ -16,7 +16,7 @@ const outline = (writing: BackupWriting, words: number, deletedAt = ""): Writing
 const texts = (...entries: [BackupWriting, string?][]) =>
   new Map(entries.map(([writing, other]) => [writing.id, writingText(writing.chapters.map((item) => ({ ...item, plainText: other ?? item.plainText })))]));
 const backup = (projectId: string, writings: BackupWriting[], notes: Partial<Note>[] = []): BackupContent =>
-  ({ format: 2, savedAt: "2026-12-14T09:30:00.000Z", projectId, title: "Zgodbe", folders: [], writings, notes, tasks: [], rescue: false }) as BackupContent;
+  ({ format: 2, savedAt: "2026-12-14T09:30:00.000Z", projectId, title: "Zgodbe", folders: [], writings, notes, tasks: [], personalWords: [], ideaPlaces: [], rescue: false }) as BackupContent;
 
 describe("the restore guide", () => {
   it("reads when a backup was saved from its name", () => {
@@ -67,8 +67,13 @@ describe("the restore guide", () => {
     const shelf = { projectId: "p1", title: "", folders: [], writings: [outline(reka, 3), outline(vrt, 1)] } as Shelf;
     const whole = backup("p1", [reka, vrt], [{ id: "ana" }]);
     expect(changedRows(backupRows(whole, shelf, [], [], null, texts([reka], [vrt])).rows)).toEqual([reka.id, vrt.id]);
-    const chosen = onlyChosen(whole, [vrt.id]);
+    const withFolder = { ...whole, folders: ["Osnutki"] };
+    const chosen = onlyChosen(withFolder, [vrt.id]);
     expect(chosen.writings.map((item) => item.title)).toEqual(["Vrt"]);
     expect(chosen.notes).toEqual(whole.notes);
+    expect(chosen.folders).toEqual(["Osnutki"]);
+    // With none ticked, notes and words alone come back: a folder she has renamed since doesn't.
+    expect(onlyChosen(withFolder, []).folders).toEqual([]);
+    expect(onlyChosen(withFolder, []).notes).toEqual(whole.notes);
   });
 });

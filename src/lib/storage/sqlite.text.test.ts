@@ -13,15 +13,22 @@ import { standIn } from "./sqlStandIn";
 import {
   addWriting,
   copyOpenProject,
+  forgetPersonalWord,
+  joinWordsAndPlaces,
   keepSnapshot,
+  listPersonalWords,
   loadWriting,
   moveProjectFile,
   openProject,
   openShelf,
+  readIdeaPlaces,
   readProjectText,
   readSnapshotChapters,
+  readWholeProject,
   readWritingTexts,
+  rememberPersonalWord,
   restoreFromBackup,
+  saveIdeaPlaces,
   sqliteStorage,
   switchProjectFile,
   withDb,
@@ -446,6 +453,8 @@ describe("earlier versions", () => {
       writings,
       notes: [note("Miha", "Novejši opis.", "2026-10-16T11:00:00.000Z")],
       tasks: [],
+      personalWords: [],
+      ideaPlaces: [],
       rescue,
     });
 
@@ -461,6 +470,96 @@ describe("earlier versions", () => {
     // …but a rescue copy's (the open writing, with the notes and to-dos waiting) are the words that couldn't be saved.
     await restoreFromBackup(backup(true, [page]));
     expect(standIn.rows(path, "SELECT plain_text FROM notes")).toEqual([["Novejši opis."]]);
+  });
+});
+
+describe("a backup's words and places (ARCH-31)", () => {
+  const words = async () => (await listPersonalWords()).map((item) => `${item.language} ${item.word}`);
+  const places = async () => Object.fromEntries([...(await readIdeaPlaces())].map(([id, { x, y }]) => [id, [x, y]]));
+  const writeIdea = (id: string) => withProjectDb(openProject(), (db) => writeNoteWith(db, note(id, "Čaša, šal in žaba.", "2026-12-20T10:00:00.000Z")));
+  /** The open project as a backup of it holds it. */
+  async function backupNow(): Promise<BackupContent> {
+    const { shelf, ...rest } = await readWholeProject();
+    return { format: 2, savedAt: "2026-12-20T12:00:00.000Z", projectId: shelf.projectId, title: shelf.title, folders: shelf.folders, ...rest, rescue: false };
+  }
+  /** As the page brings one back: her text, then the words and places. */
+  const bringBack = async (backup: BackupContent) => {
+    await restoreFromBackup(backup);
+    await joinWordsAndPlaces(backup);
+  };
+  /** A project with two words and three ideas placed, backed up. */
+  async function backedUp() {
+    const project = await openNew("Roman");
+    await rememberPersonalWord("sl", "Žerjavček");
+    await rememberPersonalWord("en", "Pensieve");
+    const [hisa, mlin, reka] = ["hisa", "mlin", "reka"].map((name) => `${name}-${made}`);
+    for (const id of [hisa, mlin, reka]) await writeIdea(id);
+    await saveIdeaPlaces([[hisa, { x: 40, y: 60 }], [mlin, { x: 300, y: 60 }], [reka, { x: 300, y: 400 }]]);
+    return { ...project, hisa, mlin, reka, backup: await backupNow() };
+  }
+
+  it("are read with the project; a file whose map was never touched has no places, and gets no table for them", async () => {
+    const { path } = await openNew("Brez zemljevida");
+    expect(await backupNow()).toMatchObject({ personalWords: [], ideaPlaces: [] });
+    expect(standIn.rows(path, "SELECT name FROM sqlite_master WHERE name = 'idea_places'")).toEqual([]);
+    const { backup, hisa, mlin, reka } = await backedUp();
+    expect(backup.personalWords).toEqual([{ language: "en", word: "Pensieve" }, { language: "sl", word: "Žerjavček" }]);
+    expect(backup.ideaPlaces).toEqual([{ noteId: hisa, x: 40, y: 60 }, { noteId: mlin, x: 300, y: 60 }, { noteId: reka, x: 300, y: 400 }]);
+  });
+
+  it("so nothing a project's file holds is left out unnoticed: only the earlier versions, on purpose", async () => {
+    const { path } = await backedUp();
+    // A table this doesn't know: read it in readWholeProject and bring it back, or name it here with why a backup goes without.
+    const known = ["projects", "chapters", "notes", "note_chapters", "tasks", "shelf", "pictures", "personal_words", "idea_places", "snapshots", "schema_version"];
+    const tables = standIn.rows(path, "SELECT name FROM sqlite_master WHERE type = 'table'").flat();
+    expect(tables.filter((name) => !known.includes(String(name)))).toEqual([]);
+  });
+
+  it("come with it into a new project, as on another computer, also with only some of its writings", async () => {
+    const { backup, hisa, mlin, reka } = await backedUp();
+    await openNew("Nov računalnik");
+    await bringBack({ ...backup, writings: [] });
+    expect(await words()).toEqual(["en Pensieve", "sl Žerjavček"]);
+    expect(await places()).toEqual({ [hisa]: [40, 60], [mlin]: [300, 60], [reka]: [300, 400] });
+    // Once more changes nothing.
+    await bringBack(backup);
+    expect([await words(), await places()]).toEqual([["en Pensieve", "sl Žerjavček"], { [hisa]: [40, 60], [mlin]: [300, 60], [reka]: [300, 400] }]);
+  });
+
+  it("join the project's own: a word added since stays, an idea moved since stays there, one deleted since lies where she had it last", async () => {
+    const { path, backup, hisa, mlin, reka } = await backedUp();
+    await forgetPersonalWord("en", "Pensieve");
+    await rememberPersonalWord("sl", "Čarovnica");
+    await saveIdeaPlaces([[hisa, { x: 700, y: 20 }], [mlin, { x: 90, y: 210 }]]);
+    await withDb((db) => db.execute("DELETE FROM notes WHERE id = $1", [mlin]).then(() => undefined));
+    await withDb((db) => db.execute("DELETE FROM idea_places WHERE note_id = $1", [reka]).then(() => undefined));
+    await bringBack(backup);
+    expect(await words()).toEqual(["en Pensieve", "sl Čarovnica", "sl Žerjavček"]);
+    expect(await places()).toEqual({ [hisa]: [700, 20], [mlin]: [90, 210], [reka]: [300, 400] });
+    expect(standIn.rows(path, "SELECT COUNT(*) FROM notes")).toEqual([[3]]);
+  });
+
+  it("of another project's, the ideas lie under hers, set out as they were", async () => {
+    const { backup, hisa, mlin, reka } = await backedUp();
+    await openNew("Drugi roman");
+    await writeIdea("njena");
+    await saveIdeaPlaces([["njena", { x: 40, y: 500 }]]);
+    await bringBack(backup);
+    expect(await places()).toEqual({ njena: [40, 500], [hisa]: [40, 688], [mlin]: [300, 688], [reka]: [300, 1028] });
+  });
+
+  it("that can't be written leave her text and notes back, and the other of the two", async () => {
+    const { backup, writing, hisa, mlin, reka } = await backedUp();
+    for (const table of ["personal_words", "idea_places"]) {
+      const { path } = await openNew("Poln disk");
+      await restoreFromBackup(backup);
+      standIn.failAt(`INSERT INTO ${table}`);
+      await expect(joinWordsAndPlaces(backup)).rejects.toThrow("database or disk is full");
+      expect(textIn(path, writing.id)).toHaveLength(1);
+      expect(standIn.rows(path, "SELECT COUNT(*) FROM notes")).toEqual([[3]]);
+      expect(await words()).toEqual(table === "personal_words" ? [] : ["en Pensieve", "sl Žerjavček"]);
+      expect(await places()).toEqual(table === "personal_words" ? { [hisa]: [40, 60], [mlin]: [300, 60], [reka]: [300, 400] } : {});
+    }
   });
 });
 

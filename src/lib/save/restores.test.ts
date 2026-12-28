@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PersonalWord } from "$lib/editor/personalWords.svelte";
 import { createWriting, type Shelf, type Writing } from "$lib/model";
 import type { BackupContent, BackupWriting } from "$lib/storage/backupFile";
 import type { KeptCopy } from "./kept";
@@ -51,6 +52,8 @@ const backup = (patch: Partial<BackupContent>): BackupContent => ({
   writings: [writingOf("Čarovnica"), writingOf("Mlin")],
   notes: [],
   tasks: [],
+  personalWords: [],
+  ideaPlaces: [],
   rescue: false,
   ...patch,
 });
@@ -63,6 +66,7 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
   let restoreFails: string | null;
   let restores: InstanceType<typeof Restores>;
   let folder: string;
+  let words: PersonalWord[];
 
   beforeEach(() => {
     chosen = null;
@@ -70,6 +74,7 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     files = new Map();
     listed = {};
     folder = "";
+    words = [];
     kept = { deleted: [copy("Čarovnica 2026-10-15.json"), copy("Mlin 2026-10-16.json")], rescue: [{ ...copy("Reka.json"), path: `${RESCUE}\\Reka.json` }] };
     listFails = false;
     folderGone = false;
@@ -84,6 +89,7 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
       texts: async () => new Map(),
       noteIds: () => [],
       taskIds: () => [],
+      words: () => words,
       backupFolder: () => folder,
       restore: async (picked) => {
         if (restoreFails) throw new Error(restoreFails);
@@ -110,6 +116,14 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     expect(restores.offer()).toMatchObject({ title: "Žerjav", otherBook: true });
     writing = null;
     expect(restores.offer()).toBeNull();
+  });
+
+  it("counts the backup's own words the project hasn't, in the same language (ARCH-31)", async () => {
+    words = [{ language: "sl", word: "Čarovnica" }, { language: "en", word: "Mlin" }];
+    chosen = "D:\\Drive\\pensieve-moj-2026.json";
+    files.set(chosen, backup({ personalWords: [{ language: "sl", word: "Čarovnica" }, { language: "sl", word: "Mlin" }, { language: "sl", word: "Žerjavček" }] }));
+    await restores.pick();
+    expect(restores.summary()).toMatchObject({ notes: 0, tasks: 0, words: 2 });
   });
 
   it("a backup still being read when the guide closes doesn't open it again", async () => {

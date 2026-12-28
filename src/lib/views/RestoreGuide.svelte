@@ -126,15 +126,20 @@
       {#if extras > 0}
         <p class="hint">{plural("guideExtras", extras)}</p>
       {/if}
-      <p class="hint">{t("guideUndo")}</p>
+      {#if summary.words > 0}
+        <p class="hint">{plural("guideDictionary", summary.words)}</p>
+      {/if}
+      {#if restores.chosen.length > 0}
+        <p class="hint">{t("guideUndo")}</p>
+      {/if}
       <div class="actions">
         <button
           type="button"
           class="primary"
-          disabled={restores.busy || (restores.chosen.length === 0 && extras === 0)}
+          disabled={restores.busy || (restores.chosen.length === 0 && extras === 0 && summary.words === 0)}
           onclick={() => void restores.restore()}
         >
-          {restores.chosen.length > 0 ? plural("restoreWritings", restores.chosen.length) : t("guideRestoreNotes")}
+          {restores.chosen.length > 0 ? plural("restoreWritings", restores.chosen.length) : extras === 0 && summary.words > 0 ? t("guideRestoreWords") : t("guideRestoreNotes")}
         </button>
         <button type="button" disabled={restores.busy} onclick={() => restores.back()}>{t("guideBack")}</button>
         <button type="button" disabled={restores.busy} onclick={() => restores.close()}>{t("cancel")}</button>
