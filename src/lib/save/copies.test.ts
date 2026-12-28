@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Writing } from "$lib/model";
 import type { Prefs } from "$lib/prefs";
-import { writeBackup } from "$lib/storage/backup";
+import { chooseBackupFolder, writeBackup } from "$lib/storage/backup";
 import { DriveBackup, copyPathFor } from "./copies.svelte";
 
 vi.mock("$lib/storage/backup", () => ({ writeBackup: vi.fn(), chooseBackupFolder: vi.fn() }));
@@ -149,5 +149,45 @@ describe("the automatic backup", () => {
     asked.length = 0;
     await backup.run(true);
     expect(asked).toEqual(["bor="]);
+  });
+
+  it("a new folder gets its first backup at once, and nothing noted for the folder before holds for it (ARCH-28)", async () => {
+    const tries = vi.mocked(writeBackup);
+    tries.mockReset();
+    vi.mocked(chooseBackupFolder).mockResolvedValue("G:\\Moj Drive\\Nova");
+    let prefs = { backupFolder: "D:\\Stara", lastBackupAt: "", lastBackupError: "", backupSignatures: { bor: "bor:1:x" } } as unknown as Prefs;
+    // One into the folder before is still being written as she chooses.
+    let finish = () => {};
+    tries.mockImplementationOnce(async (into) => {
+      await new Promise<void>((done) => (finish = done));
+      return { path: `${into}\\ana.json`, signature: "ana:1:x", projectId: "ana" };
+    });
+    tries.mockImplementation(async (into) => ({ path: `${into}\\ana.json`, signature: "ana:2:y", projectId: "ana" }));
+    const said: string[] = [];
+    const backup = new DriveBackup({
+      writing: () => ({ id: "w" }) as Writing,
+      shelf: () => null,
+      prefs: () => prefs,
+      setPrefs: (patch) => {
+        prefs = { ...prefs, ...patch };
+      },
+      switching: () => false,
+      flush: async () => undefined,
+      libraryRoot: () => "",
+      say: (message) => said.push(message),
+      fail: () => undefined,
+    });
+    const before = backup.run(false);
+    const picking = backup.pickFolder();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(prefs.backupFolder).toBe("D:\\Stara");
+    finish();
+    await before;
+    await picking;
+    expect(tries.mock.calls.map(([into]) => into)).toEqual(["D:\\Stara", "G:\\Moj Drive\\Nova"]);
+    expect(prefs.backupFolder).toBe("G:\\Moj Drive\\Nova");
+    // What the old folder has is forgotten, so each project is written into the new one as its turn comes.
+    expect(prefs.backupSignatures).toEqual({ ana: "ana:2:y" });
+    expect(said).toEqual(["Saved G:\\Moj Drive\\Nova\\ana.json"]);
   });
 });

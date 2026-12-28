@@ -84,7 +84,7 @@ check("with its words, č, š and ž", kept[0]?.[1].includes("Čaša, šola, ža
 await page.click(".gear");
 await until(`!!document.querySelector(".window")`);
 await page.clickText(".window nav button", "Backup & export");
-check("Settings counts the kept copies", await until(`(document.querySelector(".window")?.innerText ?? "").includes("1 kept copy")`, 20));
+check("Settings counts the kept copies", await until(`(document.querySelector(".window")?.innerText ?? "").includes("for good: 1 copy.")`, 20));
 const copyPath = await page.run(`window.__PV_HARNESS__.keptCopies && "C:\\\\Users\\\\Eva\\\\AppData\\\\Roaming\\\\com.pensieve.app\\\\Kept copies\\\\Deleted writings\\\\" + ${KEPT}[0][0].slice("deleted/".length)`);
 await page.run(`(window.__PV_HARNESS__.dialogAnswers = [${JSON.stringify(copyPath)}])`);
 await page.clickText(".window button", "Bring one back…");
@@ -102,9 +102,9 @@ check("with its words", JSON.stringify(await query("SELECT plain_text FROM chapt
 await page.click(".gear");
 await until(`!!document.querySelector(".window")`);
 await page.clickText(".window nav button", "Backup & export");
-await until(`(document.querySelector(".window")?.innerText ?? "").includes("1 kept copy")`, 20);
+await until(`(document.querySelector(".window")?.innerText ?? "").includes("for good: 1 copy.")`, 20);
 await page.clickText(".window button", "Remove them…");
-check("removing them asks first", await until(`(document.querySelector(".window")?.innerText ?? "").includes("Remove 1 kept copy? It can't be brought back after that.")`, 20));
+check("removing them asks first", await until(`(document.querySelector(".window")?.innerText ?? "").includes("Remove 1 copy of a deleted writing? It can't be brought back after that.")`, 20));
 await page.clickText(".window .offer button", "Remove");
 check("then they are gone", await until(`(document.querySelector(".window")?.innerText ?? "").includes("none yet") && ${KEPT}.length === 0`, 40));
 // Rescue copies aren't counted there, and Bring one back is the way to them by hand (ARCH-1), so it always stays.

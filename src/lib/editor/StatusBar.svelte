@@ -103,6 +103,7 @@
       {value}
       {disabled}
       aria-label={label}
+      aria-valuetext={`${Math.round(value * 100)} %`}
       style:--fill="{value * 100}%"
       oninput={(event) => change(Number(event.currentTarget.value))}
     />
@@ -142,14 +143,14 @@
       class="quiet with-icon sound"
       class:playing={ambience !== "off"}
       aria-expanded={open === "sound"}
-      title={t("ambience")}
+      title={t("backgroundSound")}
       onclick={() => (open = open === "sound" ? "" : "sound")}
     >
       <Icon name={sound.icon} />{t(sound.key)}
     </button>
     {#if open === "sound"}
-      <div class="pop" role="group" aria-label={t("ambience")}>
-        <p class="lab">{t("ambience")}</p>
+      <div class="pop" role="group" aria-label={t("backgroundSound")}>
+        <p class="lab">{t("backgroundSound")}</p>
         <div class="choices">
           {#each SOUNDS as item (item.id)}
             <button

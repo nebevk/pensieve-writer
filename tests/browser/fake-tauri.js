@@ -413,6 +413,8 @@
         return null;
       case "write_backup": {
         // backup.rs write_backup: the backup as a file in her folder; what was written is in __PV_HARNESS__.backups.
+        // folderGone stands for a folder that can't be reached: Google Drive isn't running.
+        if (window.__PV_HARNESS__.folderGone) throw "Choose a folder that exists. Put it inside Google Drive if you want it synced.";
         const folder = String(args.folder).replace(/[\\/]+$/, "");
         addFolder(folder);
         const path = `${folder}\\${args.filename}`;
@@ -425,6 +427,7 @@
       }
       case "backup_usage": {
         // backup.rs backup_usage: Pensieve's backups in the folder, by project, the one backed up last first.
+        if (window.__PV_HARNESS__.folderGone) throw "The system cannot find the path specified. (os error 3)";
         const folder = lower(String(args.folder).replace(/[\\/]+$/, ""));
         const projects = new Map();
         for (const file of files.values()) {
@@ -433,12 +436,12 @@
           const match = /^pensieve-(?:([A-Za-z0-9]{1,32})-)?(\d{4}-\d{2}-\d{2}T.*)\.json$/.exec(file.path.slice(at + 1));
           if (!match) continue;
           const key = match[1] ?? "";
-          const project = projects.get(key) ?? { key, title: "", count: 0, bytes: 0, saved: "" };
+          const project = projects.get(key) ?? { key, title: "", count: 0, bytes: 0, newest: "" };
           const binary = atob(file.base64);
           project.count += 1;
           project.bytes += binary.length;
-          if (match[2] > project.saved) {
-            project.saved = match[2];
+          if (match[2] > project.newest) {
+            project.newest = match[2];
             try {
               const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0))));
               project.title = data.project?.title ?? data.book?.title ?? "";
@@ -448,10 +451,11 @@
           }
           projects.set(key, project);
         }
-        return [...projects.values()].sort((a, b) => (a.saved < b.saved ? 1 : -1)).map(({ saved, ...rest }) => rest);
+        return [...projects.values()].sort((a, b) => (a.newest < b.newest ? 1 : -1));
       }
       case "list_backups": {
         // backup.rs list_backups: one project's backups in the folder, by the key in their names, newest first.
+        if (window.__PV_HARNESS__.folderGone) throw "The system cannot find the path specified. (os error 3)";
         const folder = lower(String(args.folder).replace(/[\\/]+$/, ""));
         const found = [];
         for (const file of files.values()) {

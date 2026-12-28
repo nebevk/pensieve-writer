@@ -4,13 +4,14 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import type { AmbienceName, ManuscriptFont, PageWidth, PaperMode, PaperSize, Prefs, ThemeName } from "$lib/prefs";
   import type { WritingLanguage } from "$lib/model";
   import type { UiKey } from "$lib/i18n";
   import type { KeySoundStyle } from "$lib/keySounds";
   import { ago, num, plural, size, t } from "$lib/ui.svelte";
   import { backupUsage, type BackupUsage } from "$lib/storage/backup";
+  import { backupBookKey } from "$lib/storage/backupFile";
   import { LONG_PAGE_WORDS } from "$lib/chapters/page";
   import { goalFrom } from "$lib/editor/counts";
   import Modal from "./Modal.svelte";
@@ -21,6 +22,7 @@
     prefs,
     message,
     onMessageSeen,
+    projectId,
     projectLocation,
     projectLanguage,
     bookGoal = 0,
@@ -71,8 +73,9 @@
     prefs: Prefs;
     /** What the last button here did, or why it couldn't. */
     message: string;
-    /** A section opens: what was said before no longer holds. */
+    /** Another section opens, or Settings close: what was said has been read. */
     onMessageSeen: () => void;
+    projectId: string;
     projectLocation: string;
     projectLanguage: WritingLanguage;
     /** The open book's word target; 0 means none. */
@@ -252,24 +255,34 @@
 
   let section = $state<SettingsSection>(untrack(() => startSection));
   let pane = $state<HTMLElement | undefined>(undefined);
+  let wordFolderButton = $state<HTMLElement | undefined>(undefined);
   const heading = $derived(sections.find((item) => item.id === section)?.key ?? "settings");
   let dictionaryDraft = $state("");
-  // The open writing's language, until she picks the other for a word.
-  let dictionaryLanguage = $derived(projectLanguage);
+  // The open writing's language, until she picks the other for a word. By way of its own value, which stays the
+  // same as the writing is saved: every save makes the writing anew, and would put her pick back.
+  const ownLanguage = $derived(projectLanguage);
+  let dictionaryLanguage = $derived(ownLanguage);
 
   $effect(() => {
     section = startSection;
   });
-  // A section opens at its top. What was said belongs where it was said: it goes as another section opens, or
-  // Settings open again (IMP-109).
+  // A section opens at its top. What was said belongs where it was said: it goes as another section opens, or as
+  // Settings close. What was said while they were closed (an export that failed after all) waits here to be read.
+  let shown = untrack(() => section);
   $effect(() => {
-    void section;
+    if (section === shown) return;
+    shown = section;
     pane?.scrollTo(0, 0);
     untrack(onMessageSeen);
   });
+  onDestroy(() => onMessageSeen());
 
   // Pensieve's backups in the backup folder (SV-15): read when the section shows, and again after a backup.
   let usage = $state<BackupUsage[] | null>(null);
+  // The folder can't be read now (Google Drive isn't running, say), which isn't having no backups.
+  let folderGone = $state(false);
+  // The open project's own.
+  const ownBackups = $derived(usage?.find((item) => item.key === backupBookKey(projectId)));
   const usageTotal = $derived({
     count: (usage ?? []).reduce((sum, item) => sum + item.count, 0),
     bytes: (usage ?? []).reduce((sum, item) => sum + item.bytes, 0),
@@ -279,13 +292,16 @@
     void message;
     if (section !== "copies" || !folder) {
       usage = null;
+      folderGone = false;
       return;
     }
     let current = true;
-    backupUsage(folder).then(
-      (found) => current && (usage = found),
-      () => current && (usage = null),
-    );
+    const show = (found: BackupUsage[] | null) => {
+      if (!current) return;
+      usage = found;
+      folderGone = found === null;
+    };
+    backupUsage(folder).then(show, () => show(null));
     return () => {
       current = false;
     };
@@ -559,20 +575,26 @@
         <span class="note">{t("backupHint")}</span>
       {:else}
         <span class="path">{prefs.backupFolder}</span>
-        {#if prefs.lastBackupError}
+        {#if folderGone}
+          <span class="note problem">{t("backupFolderGone")}</span>
+        {:else if prefs.lastBackupError}
           <span class="note problem">{t("backupFailedMessage", { message: prefs.lastBackupError })}</span>
         {/if}
-        <span class="note">
-          <!-- Not while the folder has none: the last one went into the folder before it. -->
-          {#if prefs.lastBackupAt && usage?.length !== 0}{t("lastBackup", { ago: ago(prefs.lastBackupAt) })}{/if}
-          {#if usage}
+        {#if (folderGone || prefs.lastBackupError) && prefs.lastBackupAt}
+          <span class="note">{t("lastBackupWorked", { ago: ago(prefs.lastBackupAt) })}</span>
+        {/if}
+        {#if usage}
+          <!-- When this project's last one was made, from the backups themselves: a backup skipped, as nothing had
+               changed, or another project's, isn't one. -->
+          <span class="note">
+            {#if usage.length > 0}{ownBackups ? t("projectBackedUp", { ago: ago(ownBackups.newestAt) }) : t("projectNoBackup")}{/if}
             <span class="usage-total">
               {usage.length > 0
                 ? t("backupsInFolder", { count: plural("backupCount", usageTotal.count), size: size(usageTotal.bytes) })
                 : t("backupsNone")}
             </span>
-          {/if}
-        </span>
+          </span>
+        {/if}
         {#if usage && usage.length > 1}
           <ul class="usage">
             {#each usage as item (item.key)}
@@ -634,32 +656,35 @@
   </div>
 {/snippet}
 
+<!-- One row with a folder and without, so the button pressed to choose it stays, and keeps the keyboard. -->
 {#snippet wordCopy()}
-  {@const hint = t("wordCopyHint", { file: wordCopyName || bookTitle || t("untitled") })}
-  {#if !prefs.wordCopyFolder}
-    <div class="row">
-      {@render words(t("wordCopy"), hint)}
-      <button type="button" class="action" onclick={onChooseWordFolder}>{t("chooseFolderEllipsis")}</button>
-    </div>
-  {:else}
-    <div class="row stack">
-      <span class="what">
-        <span>{t("wordCopy")}</span>
-        <span class="note">{hint}</span>
+  <div class="row" class:stack={!!prefs.wordCopyFolder}>
+    <span class="what">
+      <span>{t("wordCopy")}</span>
+      <span class="note">{t(prefs.wordCopyFolder ? "wordCopyHint" : "wordCopyOffer", { file: wordCopyName || bookTitle || t("untitled") })}</span>
+      {#if prefs.wordCopyFolder}
         <span class="path">{prefs.wordCopyFolder}</span>
         {#if prefs.wordCopyError}
           <span class="note problem" role="alert">{prefs.wordCopyError}</span>
         {:else if prefs.wordCopyAt}
           <span class="note">{t("updatedAgo", { ago: ago(prefs.wordCopyAt) })}</span>
         {/if}
-      </span>
-      <div class="actions">
-        <button type="button" onclick={onChooseWordFolder}>{t("chooseFolderEllipsis")}</button>
+      {/if}
+    </span>
+    <div class="actions">
+      <button type="button" bind:this={wordFolderButton} onclick={onChooseWordFolder}>{t("chooseFolderEllipsis")}</button>
+      {#if prefs.wordCopyFolder}
         <button type="button" onclick={onUpdateWordCopy}>{t("updateNow")}</button>
-        <button type="button" onclick={onStopWordCopy}>{t("stop")}</button>
-      </div>
+        <button
+          type="button"
+          onclick={() => {
+            onStopWordCopy();
+            wordFolderButton?.focus();
+          }}>{t("stop")}</button
+        >
+      {/if}
     </div>
-  {/if}
+  </div>
 {/snippet}
 
 {#snippet interfaceLanguage()}

@@ -12,6 +12,7 @@ const asked: string[] = [];
 let files = new Map<string, BackupContent>();
 let kept: Record<string, KeptCopy[]> = {};
 let listFails = false;
+let folderGone = false;
 // The project's backups in the backup folder, as backup.rs lists them, by folder.
 let listed: Record<string, { path: string; savedAt: string; bytes: number }[]> = {};
 vi.mock("$lib/storage/backup", () => ({
@@ -19,7 +20,10 @@ vi.mock("$lib/storage/backup", () => ({
     asked.push(`${title} in ${folder || "anywhere"}`);
     return chosen;
   },
-  listBackups: async (folder: string, projectId: string) => (projectId === "moj-projekt" ? (listed[folder] ?? []) : []),
+  listBackups: async (folder: string, projectId: string) => {
+    if (folderGone) throw "The system cannot find the path specified. (os error 3)";
+    return projectId === "moj-projekt" ? (listed[folder] ?? []) : [];
+  },
   readBackupFile: async (path: string) => {
     const backup = files.get(path);
     if (!backup) throw "Choose a Pensieve backup (.json) file.";
@@ -68,6 +72,7 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     folder = "";
     kept = { deleted: [copy("Čarovnica 2026-10-15.json"), copy("Mlin 2026-10-16.json")], rescue: [{ ...copy("Reka.json"), path: `${RESCUE}\\Reka.json` }] };
     listFails = false;
+    folderGone = false;
     events = [];
     restoreFails = null;
     writing = createWriting("Odprto", "Prvo");
@@ -154,7 +159,7 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     chosen = `${DELETED}\\Mlin 2026-10-16.json`;
     files.set(chosen, backup({ writings: [writingOf("Mlin")] }));
     await restores.bringBackKept();
-    expect(asked).toEqual([`Bring back a kept copy in ${DELETED}`]);
+    expect(asked).toEqual([`Choose the copy to bring back in ${DELETED}`]);
     expect(restores.offer()?.title).toBe("Mlin");
   });
 
@@ -190,11 +195,21 @@ describe("Settings' backups and kept copies (IMP-28)", () => {
     expect(restores.step).toBe("closed");
   });
 
+  it("a backup folder that can't be read isn't one without backups", async () => {
+    folder = "G:\\Moj Drive";
+    folderGone = true;
+    await restores.showBackups();
+    expect([restores.step, restores.backups, restores.folderGone]).toEqual(["backups", [], true]);
+    folderGone = false;
+    await restores.showBackups();
+    expect([restores.backups, restores.folderGone, events]).toEqual([[], false, []]);
+  });
+
   it("counts the kept copies, removes them all after asking, and says so", async () => {
     await restores.refreshKept();
     expect(restores.keptCount).toBe(2);
     await restores.removeKept();
-    expect([restores.keptCount, kept.deleted, events]).toEqual([0, [], ["say: The kept copies are removed."]]);
+    expect([restores.keptCount, kept.deleted, events]).toEqual([0, [], ["say: The copies of deleted writings are removed."]]);
     listFails = true;
     kept.deleted = [copy("Ena.json")];
     await restores.refreshKept();

@@ -2901,6 +2901,7 @@
       onChange={(patch) => (prefs = { ...prefs, ...patch })}
       onChooseFolder={() => void driveBackup.pickFolder()}
       onBackup={() => void driveBackup.now()}
+      {projectId}
       projectLocation={session.path}
       projectLanguage={writing.language}
       bookGoal={writing.wordGoal}

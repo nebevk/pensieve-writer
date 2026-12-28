@@ -155,12 +155,10 @@ await press(".window button", "Choose folder…");
 await until(`[...document.querySelectorAll(".window .path")].some((el) => el.textContent.includes("Google Drive"))`);
 // What Pensieve's backups take in the folder (SV-15), under it; each project's when there are several.
 const usage = () => page.run(`[...document.querySelectorAll(".window .usage-total, .window .usage li")].map((el) => el.textContent.trim())`);
-check("a folder without backups says so", await until(`document.querySelector(".window .usage-total")?.textContent.trim() === "No backups in this folder yet."`), JSON.stringify(await usage()));
-await press(".window button", "Back up now");
-await until(`(window.__PV_HARNESS__.backups ?? []).length === 1`);
+check("a new folder gets its first backup at once (ARCH-28)", await until(`(window.__PV_HARNESS__.backups ?? []).length === 1`));
 const backupPath = await page.run(`window.__PV_HARNESS__.backups[0]`);
 const backupText = await page.run(`new TextDecoder().decode(Uint8Array.from(atob(window.__PV_HARNESS__.files.get(window.__PV_HARNESS__.backups[0].toLowerCase()).base64), (c) => c.charCodeAt(0)))`);
-check("Back up now writes the book to the Drive folder, its picture inside", backupPath?.startsWith(`${BACKUPS}\\pensieve-`) && backupText.includes("šepetal je žerjav") && backupText.includes(kept.pictures[0]), backupPath);
+check("it is the book, written to the Drive folder, its picture inside", backupPath?.startsWith(`${BACKUPS}\\pensieve-`) && backupText.includes("šepetal je žerjav") && backupText.includes(kept.pictures[0]), backupPath);
 check(
   "then the folder says how many backups Pensieve keeps there, and their size",
   await until(`/^In this folder: 1 backup, [\\d.,]+ (KB|MB)\\. Pensieve keeps the newest 20 of each project\\.$/.test(document.querySelector(".window .usage-total")?.textContent.trim() ?? "")`),

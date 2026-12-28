@@ -43,6 +43,8 @@ export class Restores {
   step = $state<GuideStep>("closed");
   /** The open project's backups in the backup folder, newest first; null while they are read. */
   backups = $state.raw<BackupEntry[] | null>(null);
+  /** The backup folder can't be read now (Google Drive isn't running, say), which isn't having no backups. */
+  folderGone = $state(false);
   /** A backup picked, shown before it is restored. */
   pending = $state.raw<BackupContent | null>(null);
   /** The writings of the one shown that she ticked to restore. */
@@ -86,14 +88,15 @@ export class Restores {
   async showBackups() {
     this.pending = null;
     this.backups = null;
+    this.folderGone = false;
     this.step = "backups";
     const folder = this.#host.backupFolder();
     const shelf = this.#host.shelf();
     try {
       this.backups = folder && shelf ? await listBackups(folder, shelf.projectId) : [];
-    } catch (error) {
+    } catch {
       this.backups = [];
-      this.#host.say(errorMessage(error));
+      this.folderGone = true;
     }
   }
 

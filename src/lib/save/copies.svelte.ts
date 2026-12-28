@@ -128,12 +128,16 @@ export class DriveBackup {
         host.say(t("libraryBackupApart"));
         return;
       }
-      host.setPrefs({ backupFolder: folder });
-      // A new folder is tried at the next minute, not a quarter of an hour after the old one failed.
+      // One under way still goes into the folder before; what it notes when it's done isn't the new one's.
+      await this.#running?.catch(() => undefined);
+      host.setPrefs({ backupFolder: folder, lastBackupAt: "", lastBackupError: "", backupSignatures: {} });
       this.#failedAt = -Infinity;
     } catch (error) {
       host.say(errorMessage(error));
+      return;
     }
+    // Its first backup at once: what the folder before has isn't in this one (ARCH-28).
+    await this.now();
   }
 }
 

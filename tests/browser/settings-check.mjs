@@ -145,6 +145,19 @@ await page.click(".gear");
 await until(`!!document.querySelector(".window")`);
 await sleep(300);
 check("nor after Settings was closed", (await said()) === "", await said());
+// What ends only after they are closed (an export, say) is said as they open again, and stays until she turns away.
+await page.run(`(Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: () => new Promise((done) => (window.__copied = done)) }), true)`);
+await page.clickText(".window nav button", "Backup & export");
+await page.clickText(".window button", "Copy HTML");
+await until(`!!window.__copied`, 20);
+await close();
+await page.run(`(window.__copied(), true)`);
+await sleep(200);
+await page.click(".gear");
+check("what was said while Settings were closed waits there to be read", await until(`document.querySelector(".window .said")?.textContent.trim() === "Copied clean HTML"`, 20), await said());
+await page.clickText(".window nav button", "General");
+await sleep(300);
+check("until she turns to another section", (await said()) === "", await said());
 await close();
 
 // Home's Change, beside the sound Continue writing starts with, opens Settings where the sounds are.
@@ -255,10 +268,22 @@ await close();
 await settings("Backup & export");
 const backup = await page.run(`({ fields: document.querySelectorAll(".window input[type=file]").length, text: document.querySelector(".window .pane").innerText })`);
 check(
-  "Backup & export has no import, and the Word copy says how its changes come back",
-  backup.fields === 0 && !/Import/.test(backup.text) && backup.text.includes("Bring back from Word"),
+  "Backup & export has no import, and says what there is without a folder: no backups, no Word copy",
+  backup.fields === 0 && !/Import/.test(backup.text) && backup.text.includes("so there are no backups") && backup.text.includes("Once you choose a folder"),
   JSON.stringify({ fields: backup.fields }),
 );
+// The Word copy's button stays where it is as a folder is chosen, or left, so the keyboard isn't lost.
+const WORD_ROW = `[...document.querySelectorAll(".window .row")].find((row) => row.querySelector(".what > span")?.textContent.trim() === "Word copy")`;
+const wordButton = (label) => `[...(${WORD_ROW}).querySelectorAll("button")].find((button) => button.textContent.trim() === ${JSON.stringify(label)})`;
+await page.run(`(window.__PV_HARNESS__.dialogAnswers = ["C:\\\\Users\\\\Eva\\\\Documents\\\\Word"], (${wordButton("Choose folder…")}).focus(), (${wordButton("Choose folder…")}).click(), true)`);
+check(
+  "with a folder, the Word copy says how its changes come back",
+  await until(`(${WORD_ROW})?.innerText.includes("Bring back from Word") && !!(${wordButton("Stop updating")})`, 40),
+  await page.run(`(${WORD_ROW})?.innerText ?? ""`),
+);
+check("and the keyboard is still on its button", await page.run(`document.activeElement === (${wordButton("Choose folder…")})`));
+await page.run(`(${wordButton("Stop updating")}).click(), true`);
+check("stopped, the keyboard is on the button that starts it", await until(`!(${wordButton("Stop updating")}) && document.activeElement === (${wordButton("Choose folder…")})`, 20));
 await close();
 
 // A book target typed the Slovenian way, then Enter; another, then Esc at once: both kept.
@@ -280,6 +305,20 @@ const first = await goal("80.000", "Enter");
 check("a book target typed 80.000 and Enter is eighty thousand", first === "80000", first);
 const second = await goal("95.500", "Escape");
 check("one typed and left with Esc at once is kept too", second === "95500", second);
+
+// The dictionary starts in the writing's language; the other, once picked, stays through a save, which makes the writing anew.
+await settings("This writing");
+const TONGUE = `document.querySelector('.window select[aria-label="Dictionary language"]')`;
+const tongues = [await page.run(`${TONGUE}.value`)];
+const other = tongues[0] === "sl" ? "en" : "sl";
+await page.run(`(${TONGUE}.value = ${JSON.stringify(other)}, ${TONGUE}.dispatchEvent(new Event("change", { bubbles: true })), true)`);
+await page.run(`(() => { const input = document.querySelector("#settings-book-goal"); input.focus(); input.select(); return true; })()`);
+await page.type("96.000");
+await page.key("Enter", "Enter", 13);
+await sleep(300);
+tongues.push(await page.run(`${TONGUE}.value`));
+check("the dictionary's language, once picked, stays as the writing is saved", tongues[1] === other, tongues.join(" → "));
+await close();
 
 await page.run(`(() => {
   const prefs = JSON.parse(localStorage.getItem("pensieve-prefs"));

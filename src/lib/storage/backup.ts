@@ -81,14 +81,18 @@ export type BackupResult = {
 
 /**
  * Writes a backup of the open project as it is saved: every writing, its notes and its to-dos. `lastOf` gives the
- * project's last backup's signature, to skip writing an identical copy.
+ * project's last backup's signature, to skip writing an identical copy, while the folder has one.
  */
 export async function writeBackup(folder: string, lastOf: (projectId: string) => string = () => ""): Promise<BackupResult> {
   const { shelf, writings, notes, tasks } = await readWholeProject();
   const project = { id: shelf.projectId, title: shelf.title, folders: shelf.folders };
   const signature = backupSignature(project.id, { project, writings, notes, tasks });
   const last = lastOf(project.id);
-  if (last && signature === last) return { path: null, signature, projectId: project.id };
+  // Passed over only with a backup of it in the folder. One emptied gets a new one, and one that can't be reached
+  // (Google Drive isn't running, say) fails below and says so, rather than count as backed up.
+  if (last && signature === last && (await listBackups(folder, project.id).catch(() => [])).length > 0) {
+    return { path: null, signature, projectId: project.id };
+  }
   const savedAt = new Date().toISOString();
   const contents = JSON.stringify(backupFile(project, writings, notes, tasks, savedAt));
   const path = await invoke<string>("write_backup", {
@@ -100,16 +104,17 @@ export async function writeBackup(folder: string, lastOf: (projectId: string) =>
   return { path, signature, projectId: project.id };
 }
 
-/** The open project's backups in a folder, newest first, read from their names (the restore guide's list). */
+/** The open project's backups in a folder, newest first, read from their names (the restore guide's list); fails when the folder can't be read. */
 export async function listBackups(folder: string, projectId: string): Promise<BackupEntry[]> {
   const listed = await invoke<{ path: string; saved: string; bytes: number }[]>("list_backups", { folder, key: backupBookKey(projectId) });
   return listed.map((entry) => ({ path: entry.path, savedAt: savedFromName(entry.saved), bytes: entry.bytes }));
 }
 
-/** One project's backups in the backup folder: how many, and the room they take (SV-15). */
-export type BackupUsage = { key: string; title: string; count: number; bytes: number };
+/** One project's backups in the backup folder: how many, the room they take, and when the newest was saved (SV-15). */
+export type BackupUsage = { key: string; title: string; count: number; bytes: number; newestAt: string };
 
-/** Pensieve's backups in a folder, for each project, the one backed up last first; none when the folder isn't there. */
-export function backupUsage(folder: string): Promise<BackupUsage[]> {
-  return invoke<BackupUsage[]>("backup_usage", { folder });
+/** Pensieve's backups in a folder, for each project, the one backed up last first; fails when the folder can't be read. */
+export async function backupUsage(folder: string): Promise<BackupUsage[]> {
+  const found = await invoke<(Omit<BackupUsage, "newestAt"> & { newest: string })[]>("backup_usage", { folder });
+  return found.map(({ newest, ...project }) => ({ ...project, newestAt: savedFromName(newest) }));
 }

@@ -80,6 +80,8 @@
         <p>{t("guideNoFolder")}</p>
       {:else if restores.backups === null}
         <p class="hint">{t("guideReading")}</p>
+      {:else if restores.folderGone}
+        <p>{t("backupFolderGone")}</p>
       {:else if restores.backups.length === 0}
         <p>{t("guideNoBackups")}</p>
       {:else}

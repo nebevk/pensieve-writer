@@ -82,15 +82,16 @@ pub struct BackupUsage {
     title: String,
     count: usize,
     bytes: u64,
+    /// When its newest one was saved, from its name: 2026-10-20T09-30-00.000Z.
+    newest: String,
 }
 
 /// Pensieve's backups in a folder, one entry for each project, the one backed up last first (SV-15). Other
-/// files there aren't counted, and a folder that isn't there has none.
+/// files there aren't counted. A folder that can't be read (Google Drive isn't running, say) is an error,
+/// never a folder without backups.
 #[tauri::command(async)]
-pub fn backup_usage(folder: String) -> Vec<BackupUsage> {
-    let Ok(entries) = fs::read_dir(Path::new(&folder)) else {
-        return Vec::new();
-    };
+pub fn backup_usage(folder: String) -> Result<Vec<BackupUsage>, String> {
+    let entries = fs::read_dir(Path::new(&folder)).map_err(|error| error.to_string())?;
     // Each project's count, size, and its newest backup's name and path.
     let mut projects: HashMap<String, (usize, u64, String, PathBuf)> = HashMap::new();
     for entry in entries.filter_map(Result::ok) {
@@ -113,12 +114,12 @@ pub fn backup_usage(folder: String) -> Vec<BackupUsage> {
             project.3 = entry.path();
         }
     }
-    let mut usage: Vec<(String, BackupUsage)> = projects
+    let mut usage: Vec<BackupUsage> = projects
         .into_iter()
-        .map(|(key, (count, bytes, saved, newest))| (saved, BackupUsage { key, title: backup_title(&newest), count, bytes }))
+        .map(|(key, (count, bytes, newest, path))| BackupUsage { key, title: backup_title(&path), count, bytes, newest })
         .collect();
-    usage.sort_by(|a, b| b.0.cmp(&a.0));
-    usage.into_iter().map(|(_, project)| project).collect()
+    usage.sort_by(|a, b| b.newest.cmp(&a.newest));
+    Ok(usage)
 }
 
 /// One backup of a project, as the restore guide lists it.
@@ -131,12 +132,11 @@ pub struct BackupEntry {
 }
 
 /// One project's backups in a folder, by the key in their names, the newest first: what the restore guide
-/// offers. Read from their names and sizes only, so a file Drive keeps online isn't fetched to be listed.
+/// offers. Read from their names and sizes only, so a file Drive keeps online isn't fetched to be listed. A
+/// folder that can't be read is an error, as above.
 #[tauri::command(async)]
-pub fn list_backups(folder: String, key: String) -> Vec<BackupEntry> {
-    let Ok(entries) = fs::read_dir(Path::new(&folder)) else {
-        return Vec::new();
-    };
+pub fn list_backups(folder: String, key: String) -> Result<Vec<BackupEntry>, String> {
+    let entries = fs::read_dir(Path::new(&folder)).map_err(|error| error.to_string())?;
     let mut backups: Vec<BackupEntry> = entries
         .filter_map(Result::ok)
         .filter_map(|entry| {
@@ -147,7 +147,7 @@ pub fn list_backups(folder: String, key: String) -> Vec<BackupEntry> {
         })
         .collect();
     backups.sort_by(|a, b| b.saved.cmp(&a.saved));
-    backups
+    Ok(backups)
 }
 
 /// A backup's project key and when it was saved, from its name: `pensieve-<key>-<time>.json`, or
@@ -307,7 +307,7 @@ mod tests {
         write("zapiski.txt", "Čaša");
         write("pensieve-prefs.json", "{}");
         write("pensieve-ab12cd34-kopija.json", "{}");
-        let usage = backup_usage(dir.display().to_string());
+        let usage = backup_usage(dir.display().to_string()).unwrap();
         let size = |name: &str| fs::metadata(dir.join(name)).unwrap().len();
         assert_eq!(
             usage,
@@ -317,12 +317,26 @@ mod tests {
                     title: "Zgodbe ob reki: \"Čaša\", šola, žaba".into(),
                     count: 2,
                     bytes: size("pensieve-ab12cd34-2026-10-19T10-00-00.000Z.json") + size("pensieve-ab12cd34-2026-10-20T09-30-00.000Z.json"),
+                    newest: "2026-10-20T09-30-00.000Z".into(),
                 },
-                BackupUsage { key: "12345678".into(), title: "Vrt".into(), count: 1, bytes: size("pensieve-12345678-2026-10-18T08-00-00.000Z.json") },
-                BackupUsage { key: String::new(), title: "Stara knjiga".into(), count: 1, bytes: size("pensieve-2026-10-01T07-00-00.000Z.json") },
+                BackupUsage {
+                    key: "12345678".into(),
+                    title: "Vrt".into(),
+                    count: 1,
+                    bytes: size("pensieve-12345678-2026-10-18T08-00-00.000Z.json"),
+                    newest: "2026-10-18T08-00-00.000Z".into(),
+                },
+                BackupUsage {
+                    key: String::new(),
+                    title: "Stara knjiga".into(),
+                    count: 1,
+                    bytes: size("pensieve-2026-10-01T07-00-00.000Z.json"),
+                    newest: "2026-10-01T07-00-00.000Z".into(),
+                },
             ]
         );
-        assert!(backup_usage(dir.join("ni je").display().to_string()).is_empty());
+        // A folder that isn't there says so: it isn't a folder without backups.
+        assert!(backup_usage(dir.join("ni je").display().to_string()).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -336,12 +350,12 @@ mod tests {
         write("pensieve-12345678-2026-10-21T08-00-00.000Z.json");
         write("pensieve-ab12cd34-2026-10-22T09-30-00.000Z.json.writing");
         write("pensieve-ab12cd34-kopija.json");
-        let listed = list_backups(dir.display().to_string(), "ab12cd34".into());
+        let listed = list_backups(dir.display().to_string(), "ab12cd34".into()).unwrap();
         let saved: Vec<_> = listed.iter().map(|entry| entry.saved.as_str()).collect();
         assert_eq!(saved, ["2026-10-20T09-30-00.000Z", "2026-10-19T10-00-00.000Z"]);
         assert_eq!(listed[0].path, dir.join("pensieve-ab12cd34-2026-10-20T09-30-00.000Z.json").display().to_string());
         assert_eq!(listed[0].bytes, 2);
-        assert!(list_backups(dir.join("ni je").display().to_string(), "ab12cd34".into()).is_empty());
+        assert!(list_backups(dir.join("ni je").display().to_string(), "ab12cd34".into()).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 

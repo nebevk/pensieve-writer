@@ -69,7 +69,7 @@ the SQL plugin's source and fixed on 24 December. Still open:
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
-| **ARCH-28** Backups after a new folder | Changing the backup folder keeps each project's "unchanged since" memory, so the new folder gets nothing until a project changes; projects she doesn't open are never backed up. Fix: forget it when the folder changes; maybe a one-time backup of every library project | Open | P2 |
+| **ARCH-28** Backups of projects she doesn't open | A new backup folder gets the open project's backup at once, and each other one's as she opens it; a project she never opens is never backed up. Maybe a one-time backup of every library project | Open | P2 |
 | **ARCH-30** Small ones | Kept copies named to the second, so two erases of same-titled writings in one second keep one (`kept.ts`); "Moj disk" and other localized Drive names aren't seen as synced (`library.ts`); the picture cache is keyed by file path, so a project trashed and remade at that path in one session may skip storing a picture; Drive keeps 20 backups per project by count, two or three days of her writing (keep one a day for a month too); snapshots (up to 118 per writing, each with every note) and pictures only grow | Open | P3 |
 
 **Not checked:**

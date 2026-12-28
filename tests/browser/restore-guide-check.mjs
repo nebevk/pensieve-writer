@@ -96,7 +96,7 @@ const save = async () => {
 };
 const backupRow = async () => {
   await press(".window .guide button", "Show the backups");
-  await until(`document.querySelectorAll(".window .guide .backup").length === 1`);
+  await until(`document.querySelectorAll(".window .guide .backup").length === 2`);
   await page.run(`document.querySelector(".window .guide .backup").click(), true`);
   await until(`!!document.querySelector(".window .guide .writings input")`);
   return page.run(`[...document.querySelectorAll(".window .guide .writings label")].map((row) => ({ title: row.querySelector(".title").textContent.trim(), change: row.querySelector(".change").textContent.trim(), ticked: row.querySelector("input").checked }))`);
@@ -110,8 +110,11 @@ await sleep(300);
 await page.run(`(window.__PV_HARNESS__.dialogAnswers = ["C:\\\\Users\\\\Eva\\\\Google Drive\\\\Pensieve"], true)`);
 await press(".window button", "Choose folder…");
 await until(`[...document.querySelectorAll(".window .path")].some((el) => el.textContent.includes("Google Drive"))`);
-await press(".window button", "Back up now");
 await until(`(window.__PV_HARNESS__.backups ?? []).length === 1`);
+const BACKUPS_ROW = `([...document.querySelectorAll(".window .row")].find((row) => row.querySelector(".what > span")?.textContent.trim() === "Backups")?.innerText ?? "")`;
+check("the backups' row says when this project's last one was made", await until(`${BACKUPS_ROW}.includes("The last copy of this project was made just now.")`), await page.run(BACKUPS_ROW));
+await press(".window button", "Back up now");
+check("Back up now makes another, though nothing changed", await until(`(window.__PV_HARNESS__.backups ?? []).length === 2`));
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
 await openGuide();
@@ -129,6 +132,35 @@ check(
   changed[0]?.ticked && /as many as now, but the text is different$/.test(changed[0].change) && !changed[1]?.ticked,
   JSON.stringify(changed),
 );
+
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+
+// Google Drive isn't running: the folder can't be read. That isn't a folder without backups, and the row says when
+// the last one worked; the guide says the same.
+await page.run(`(window.__PV_HARNESS__.folderGone = true)`);
+await openGuide();
+check(
+  "a folder that can't be read says so, and when a backup last worked, not that there are none",
+  await until(`${BACKUPS_ROW}.includes("This folder can't be opened now") && ${BACKUPS_ROW}.includes("The last backup that worked was just now.")`, 40) &&
+    !(await page.run(`/No backups in this folder|no copy here/.test(${BACKUPS_ROW})`)),
+  await page.run(BACKUPS_ROW),
+);
+await press(".window .guide button", "Show the backups");
+check(
+  "and so does the guide",
+  await until(`(document.querySelector(".window .guide")?.innerText ?? "").includes("This folder can't be opened now")`, 40),
+  await page.run(`document.querySelector(".window .guide")?.innerText ?? ""`),
+);
+await press(".window button", "Back up now");
+check(
+  "a backup into it fails, and the row still says what to look at",
+  await until(`!!document.querySelector(".window .said")`, 40) && (await page.run(`document.querySelectorAll(".window .problem").length`)) === 1 && (await page.run(`${BACKUPS_ROW}.includes("check that Drive is running")`)),
+  await page.run(BACKUPS_ROW),
+);
+await page.run(`(window.__PV_HARNESS__.folderGone = false, true)`);
+await press(".window button", "Back up now");
+check("Drive running again, the next one puts it right", await until(`document.querySelectorAll(".window .problem").length === 0 && ${BACKUPS_ROW}.includes("In this folder: 3 backups")`, 40), await page.run(BACKUPS_ROW));
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
