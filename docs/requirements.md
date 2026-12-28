@@ -177,7 +177,7 @@ Coziness is the top product priority, within the performance budget in Section 5
 | ST-8 | Example books, and a long test book of about 151,000 words for checking speed (Settings → General) | C | Done |
 | ST-9 | A welcome the first time Pensieve opens (owner, 13 October, with the design's art for the look on now): three steps over Home, the scene and a welcome, her writing and its notes, and the five looks to pick from, which change at once; then the tips (ST-5). Skip, ✕ or Esc end it too. It never comes again, nor to someone whose settings are kept from before it | C | Done |
 | ST-10 | Places with nothing in them yet show the design's picture for the look on now, its ground fading into the window, with a kind line and, where it helps, the button that makes the first one (owner, 13 October): Notes (New note), To-dos (instead of three empty columns), Ideas (New idea), the notes and to-dos beside the page, Home's to-dos (the picture beside the words, reaching into Home's margin, so Home keeps its height at 1366 × 768), and a library with no projects (New project) | C | Done |
-| ST-11 | Settings in five sections and the list of shortcuts, by what she would look for: Appearance (theme, the manuscript's font, size and paper, paper grain, Gentle mode), Writing & sound (quotes, smooth typing, typewriter scrolling, both sounds, the pomodoro), This writing (its language, chapters and word target, and its project's dictionary, each under its name), Backup & export, General (the interface's language, where projects are kept, tips, example books, the version). Each is on one screen at 1366 × 768 until her backups, copies or dictionary fill it. What a button did is said under its section and goes as she turns away | S | Done |
+| ST-11 | Settings in five sections and the list of shortcuts, by what she would look for (owner, 28 December): Appearance (theme, the manuscript's font, size and paper, paper grain, Gentle mode), Writing & sound (quotes, smooth typing, typewriter scrolling, both sounds, the pomodoro), This writing (its language, chapters and word target, and its project's dictionary, each under its name), Backup & export, General (the interface's language, where projects are kept, tips, example books, the version). Each is on one screen at 1366 × 768 until her backups, copies or dictionary fill it. What a button did is said under its section and goes as she turns away | S | Done |
 
 ## 5. Non-functional requirements
 
@@ -268,6 +268,9 @@ Coziness is the top product priority, within the performance budget in Section 5
 The owner's decisions that shaped the app, newest first. Each replaced what the original plan or the
 design system said.
 
+- **28 Dec:** Settings has five sections and the shortcuts, not seven sections, by what she would look for (ST-11).
+  Ambience and Language are gone: the sounds are with the writing, Gentle mode is under Appearance, and what is only
+  the open writing's, with its project's dictionary, has a section of its own, This writing.
 - **24 Dec:** After a review of the whole app, what could lose her text goes first (0.5.8), the rest is in the
   backlog. Her quotes are „…“, turned as she types, as in Word, and Tab on the page does what Word's does. Pensieve goes on speaking to Eva formally (*vaš*, not *tvoj*).
   Home wishes her well on her name day and her birthday, every year.
