@@ -544,6 +544,8 @@ const en = {
   copiedHtml: "Copied clean HTML",
   projectMoved: "The project is now in the library: {path}. The old file stays where it was; Pensieve no longer uses it.",
   backupFailedMessage: "Backup failed. {message}",
+  didNotWork: "That didn't work. {message}",
+  libraryUnwritable: "Pensieve can't write to the library folder, so it keeps this project in its own folder. Choose another library folder in Settings → General. {message}",
 
   // File dialogs
   dialogOpenProject: "Open a Pensieve project",
@@ -1341,6 +1343,8 @@ const sl: Record<UiKey, string> = {
   copiedHtml: "Čisti HTML je kopiran",
   projectMoved: "Projekt je zdaj v knjižnici: {path}. Stara datoteka ostane, kjer je bila; Pensieve je ne uporablja več.",
   backupFailedMessage: "Varnostno kopiranje ni uspelo. {message}",
+  didNotWork: "To ni uspelo. {message}",
+  libraryUnwritable: "Pensieve ne more pisati v mapo knjižnice, zato ta projekt hrani v svoji mapi. Drugo mapo knjižnice izberite v Nastavitvah → Splošno. {message}",
 
   dialogOpenProject: "Odpri projekt Pensieve",
   dialogProjectFilter: "Projekt Pensieve",

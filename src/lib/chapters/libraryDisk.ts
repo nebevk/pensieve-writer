@@ -36,18 +36,14 @@ export type LibraryDiskHost = {
   forgetProject: (path: string) => void;
   /** Reads the library's tree again. */
   refreshLibrary: () => Promise<void>;
-  /** Said where she is: above the page, or on Home. */
-  libraryNotice: (message: string) => void;
-  /** Said above the page. */
+  /** Said at the top of the window, in any view. */
   notice: (message: string) => void;
   /** A project just opened, named by its folder when it is in the library. */
   named: (path: string, opened: OpenedProject) => Promise<OpenedProject>;
   /** The open project, copied into the library and opened there: the old file goes off the lists. */
   movedIn: (source: string, opened: OpenedProject) => void;
-  /** Said in Settings, under its rows. */
+  /** Said in Settings, under its rows, or in a notice once they are closed. */
   say: (message: string) => void;
-  /** Said where a failed save is. */
-  fail: (message: string) => void;
 };
 
 /**
@@ -124,7 +120,7 @@ export class LibraryDisk {
   async move(path: string, into: string): Promise<void> {
     if (!into || sameFolder(parentFolder(path), into) || isInside(into, path)) return;
     const problem = await this.relocate(path, into, lastName(path));
-    if (problem) this.#host.libraryNotice(problem);
+    if (problem) this.#host.notice(problem);
   }
 
   /** Deletes an empty folder of the library; one with anything in it stays, and she is told why. */
@@ -132,7 +128,7 @@ export class LibraryDisk {
     try {
       await invoke("remove_library_folder", { path, library: this.#host.libraryRoot() });
     } catch (error) {
-      this.#host.libraryNotice(errorMessage(error));
+      this.#host.notice(errorMessage(error));
     }
     await this.#host.refreshLibrary();
   }
@@ -147,7 +143,7 @@ export class LibraryDisk {
     try {
       if (await invoke<boolean>("trash_project_folder", { path: folderOf(path).path, library })) this.#host.forgetProject(path);
     } catch (error) {
-      this.#host.libraryNotice(errorMessage(error));
+      this.#host.notice(errorMessage(error));
     }
     await this.#host.refreshLibrary();
   }
@@ -252,12 +248,10 @@ export class LibraryDisk {
         const destination = host.session.path;
         host.movedIn(source, opened);
         host.say(t("projectMoved", { path: destination }));
-        host.notice(t("projectMoved", { path: destination }));
       });
       await host.refreshLibrary();
     } catch (error) {
-      host.say(errorMessage(error));
-      host.fail(errorMessage(error));
+      host.say(t("didNotWork", { message: errorMessage(error) }));
     }
   }
 }

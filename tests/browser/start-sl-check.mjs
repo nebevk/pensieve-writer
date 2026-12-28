@@ -31,7 +31,7 @@ await until(`!!document.querySelector(".home .continue .go")`);
 await sleep(500);
 const books = await page.run(`[...window.__PV_HARNESS__.books.keys()]`);
 check("a first start makes the project in the library's empty folder of that name", books.includes(`sqlite:${FOLDER}\\pensieve.db`) && !books.some((key) => key.includes("C:\\Books")), JSON.stringify(books));
-const warning = await page.run(`document.querySelector(".error[role=alert]")?.textContent.trim() ?? ""`);
+const warning = await page.run(`document.querySelector(".error[role=alert], .notice")?.textContent.trim() ?? ""`);
 check("and Home has nothing to warn about", !warning, warning);
 
 await page.click(".home .continue .go");

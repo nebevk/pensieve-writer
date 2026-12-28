@@ -145,19 +145,18 @@ await page.click(".gear");
 await until(`!!document.querySelector(".window")`);
 await sleep(300);
 check("nor after Settings was closed", (await said()) === "", await said());
-// What ends only after they are closed (an export, say) is said as they open again, and stays until she turns away.
+// What ends only after they are closed (an export, say) is said at the top of the window, and not again in Settings.
 await page.run(`(Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: () => new Promise((done) => (window.__copied = done)) }), true)`);
 await page.clickText(".window nav button", "Backup & export");
 await page.clickText(".window button", "Copy HTML");
 await until(`!!window.__copied`, 20);
 await close();
 await page.run(`(window.__copied(), true)`);
-await sleep(200);
+check("what ends once Settings are closed is said in a notice", await until(`document.querySelector(".notice")?.textContent.trim() === "Copied clean HTML"`, 20), await page.run(`document.querySelector(".notice")?.textContent.trim() ?? "nothing"`));
 await page.click(".gear");
-check("what was said while Settings were closed waits there to be read", await until(`document.querySelector(".window .said")?.textContent.trim() === "Copied clean HTML"`, 20), await said());
-await page.clickText(".window nav button", "General");
+await until(`!!document.querySelector(".window")`);
 await sleep(300);
-check("until she turns to another section", (await said()) === "", await said());
+check("and not again as they open", (await said()) === "", await said());
 await close();
 
 // Home's Change, beside the sound Continue writing starts with, opens Settings where the sounds are.

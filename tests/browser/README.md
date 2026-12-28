@@ -47,7 +47,7 @@ Pensieve. The typing check types in the middle of a chapter.
   `page.key()`, `page.shoot()`. Errors on the page are collected in `page.problems`.
 - `serve.mjs` serves a build as the window would load it, with the window's content security policy from
   `tauri.conf.json`; anything it refuses is an error on the page, so the check fails. `tree-unfold.mjs` opens
-  the library's tree.
+  the library's tree, and `notices-page.mjs` holds what the two notices checks share.
 - `fixtures/` has a Word file and the long test book as an older Pensieve saved it.
 
 ## A new check

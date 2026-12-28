@@ -267,7 +267,7 @@
     section = startSection;
   });
   // A section opens at its top. What was said belongs where it was said: it goes as another section opens, or as
-  // Settings close. What was said while they were closed (an export that failed after all) waits here to be read.
+  // Settings close. What ends once they are closed (an export, say) is said in a notice (ST-12).
   let shown = untrack(() => section);
   $effect(() => {
     if (section === shown) return;

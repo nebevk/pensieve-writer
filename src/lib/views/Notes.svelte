@@ -30,7 +30,6 @@
     chapters,
     language = "en",
     focusChapterId = "",
-    onSaveError,
     onShowTodos,
     createRequest = null,
     onCreateHandled,
@@ -46,7 +45,6 @@
     chapters: Chapter[];
     language?: "en" | "sl";
     focusChapterId?: string;
-    onSaveError?: (message: string) => void;
     onShowTodos?: () => void;
     /** A note to make once, tied to a chapter when made while writing. */
     createRequest?: { at: number; chapterId: string } | null;
@@ -137,10 +135,7 @@
   });
 
   onMount(() => {
-    watchNoteSaves((text) => {
-      message = text;
-      onSaveError?.(text);
-    });
+    watchNoteSaves((text) => (message = text));
     void refresh();
     return () => {
       void flushNoteSave().catch(() => undefined);

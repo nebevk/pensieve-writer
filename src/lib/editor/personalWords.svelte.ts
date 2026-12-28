@@ -9,7 +9,7 @@ export type PersonalWord = { language: WritingLanguage; word: string };
 export type PersonalWordsHost = {
   /** Runs one change after the ones before it, so a word goes into the project open then. */
   oneAtATime: <T>(work: () => Promise<T>) => Promise<T>;
-  /** Said in Settings, under its rows. */
+  /** Said in Settings, under its rows, or in a notice once they are closed. */
   say: (message: string) => void;
 };
 

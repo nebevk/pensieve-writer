@@ -1,6 +1,6 @@
 // Checks the floating bar (owner, 8 October): no words in the book, language or "Saved" there any more,
 // and a pomodoro: it ticks as it starts, counts the writing time down (its length from Settings), then a
-// chime, a word on the page and the break; a chime and a word again. While it runs, icons pause and
+// chime, a notice and the break; a chime and a notice again, the only one if she was away for both. While it runs, icons pause and
 // resume it, start the phase again and stop it; Zen shows its time. The page's clock is moved on
 // instead of waiting. Usage: node pomodoro-check.mjs
 import { connect, sleep } from "./cdp.mjs";
@@ -31,7 +31,7 @@ const bar = () => page.run(`[...document.querySelector(".statusbar").children].m
 const face = () => page.run(`document.querySelector(".statusbar .pomodoro")?.textContent.trim() ?? ""`);
 const icons = () => page.run(`[...document.querySelectorAll(".statusbar .pomodoro-run button")].map((b) => b.getAttribute("aria-label"))`);
 const press = (label) => page.mouse(`.statusbar button[aria-label='${label}']`, "");
-const notice = () => page.run(`document.querySelector(".write-notice")?.textContent.trim() ?? ""`);
+const notice = () => page.run(`[...document.querySelectorAll(".notice")].at(-1)?.textContent.trim() ?? ""`);
 const skip = (minutes) => page.run(`window.__PV_SKIP__ += ${minutes * 60_000}, true`);
 const tones = () => page.run(`({ ...window.__PV_TONES__ })`);
 
@@ -84,13 +84,13 @@ await press("Znova od začetka");
 await sleep(1200);
 check("Start again puts the writing time back to its start, ticking", /^(49|50):\d\d$/.test(await face()) && (await tones()).high - beforeReset.high >= 4, await face());
 
-// The writing ends: a chime, a word on the page, and the break of 10 minutes.
+// The writing ends: a chime, a notice, and the break of 10 minutes.
 const tonesBefore = (await tones()).tones;
 await skip(51);
 await sleep(1500);
 check("when the writing time is up, the break set in Settings begins", /^Odmor (9|10):\d\d$/.test(await face()), await face());
 check("with a chime", (await tones()).tones > tonesBefore);
-check("and a word on the page", (await notice()) === "Čas za odmor: 10 minut.", await notice());
+check("and a notice", (await notice()) === "Čas za odmor: 10 minut.", await notice());
 
 // Zen shows the time too.
 await page.mouse(".statusbar button.with-icon", "Zen");
@@ -105,7 +105,22 @@ const tonesBreak = (await tones()).tones;
 await skip(11);
 await sleep(1500);
 check("when the break is up, it rests again", (await face()) === "Pomodoro", await face());
-check("with a chime and a word on the page", (await tones()).tones > tonesBreak && (await notice()) === "Odmor je mimo. Nazaj k pisanju.", await notice());
+check("with a chime and a notice", (await tones()).tones > tonesBreak && (await notice()) === "Odmor je mimo. Nazaj k pisanju.", await notice());
+
+// Both turns while she is in another window: only the last is still so when she is back (ST-12).
+const notices = () => page.run(`[...document.querySelectorAll(".notice")].map((el) => el.textContent.trim())`);
+await page.mouse(".statusbar .pomodoro", "");
+await sleep(600);
+await page.run(`(window.__PV_HARNESS__.emit("tauri://blur"), true)`);
+await skip(51);
+await sleep(1500);
+const first = await notices();
+await skip(11);
+await sleep(1500);
+await page.run(`(window.__PV_HARNESS__.emit("tauri://focus"), true)`);
+await sleep(300);
+const back = await notices();
+check("away for both turns, she is told only that the break is over", first.includes("Čas za odmor: 10 minut.") && JSON.stringify(back) === JSON.stringify(["Odmor je mimo. Nazaj k pisanju."]), JSON.stringify({ first, back }));
 
 // Stop.
 await page.mouse(".statusbar .pomodoro", "");

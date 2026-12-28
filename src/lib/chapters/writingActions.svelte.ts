@@ -70,7 +70,9 @@ export type WritingsHost = {
   loadOrganizer: () => Promise<void>;
   /** To-dos and note links on chapters joined into one page now point at that page (notes.svelte.ts). */
   moveChapterLinks: (removed: string[], kept: string) => Promise<void>;
+  /** Said at the top of the window, in any view. */
   notice: (message: string) => void;
+  /** What she asked for didn't happen, and why: said there too. */
   fail: (message: string) => void;
 };
 
@@ -287,7 +289,7 @@ export class WritingActions {
         await keepErasedCopy(shelf, id);
       } catch (error) {
         const title = shelf?.writings.find((item) => item.id === id)?.title || t("untitled");
-        this.#host.fail(t("deleteNotKept", { title, message: errorMessage(error) }));
+        this.#host.notice(t("deleteNotKept", { title, message: errorMessage(error) }));
         return;
       }
       await eraseWriting(id);

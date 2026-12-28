@@ -41,7 +41,7 @@ export type SamplesHost = {
   reopened: (opened: OpenedProject, show: boolean) => void;
   /** Reads the library's tree again. */
   refreshLibrary: () => Promise<void>;
-  /** Said in Settings, under its rows. */
+  /** Said in Settings, under its rows, or in a notice once they are closed. */
   say: (message: string) => void;
 };
 

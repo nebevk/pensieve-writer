@@ -121,6 +121,25 @@ await until(`!!document.querySelector(".window")`);
 await page.clickText(".window nav button", "Shortcuts");
 await sleep(300);
 check("Settings lists Ctrl+Shift+F", await page.run(`document.querySelector(".window .keys")?.textContent.includes("Search everything")`));
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".window")`);
+
+// A place in a project whose folder has gone meanwhile: she stays on Home, where it says so.
+await goHome();
+await page.key("F", "KeyF", 70, CTRL_SHIFT);
+await until(`!!document.querySelector(".window .field input")`);
+await search("kolovratnik");
+await page.run(`(() => {
+  const { books, folders } = window.__PV_HARNESS__;
+  for (const key of [...books.keys()]) if (key.includes("My first project")) books.delete(key);
+  for (const key of [...folders.keys()]) if (key.includes("my first project")) folders.delete(key);
+  for (const key of Object.keys(localStorage)) if (key.startsWith("pv-db:") && key.includes("My first project")) localStorage.removeItem(key);
+  return true;
+})()`);
+await page.run(`(document.querySelector(".window .results .hit").click(), true)`);
+const gone = await until(`(document.querySelector(".notice")?.textContent ?? "").includes("My first project")`, 20);
+await sleep(600);
+check("a place in a project that isn't there any more leaves her on Home, and says so", gone && (await page.run(`!!document.querySelector(".home") && !!document.querySelector(".notice")`)), await page.run(`JSON.stringify([!!document.querySelector(".home"), document.querySelector(".notice")?.textContent.trim() ?? ""])`));
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
 page.close();

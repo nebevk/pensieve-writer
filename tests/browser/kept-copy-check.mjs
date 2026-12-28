@@ -1,6 +1,7 @@
 // Delete for good keeps a copy (ARCH-5): the writing as it was goes into Pensieve's own folder before it leaves
 // the project, and nothing goes if the copy can't be written. Settings → Backup & export counts the kept copies,
-// brings one back as a backup is restored, and removes them. Usage: node kept-copy-check.mjs [port]
+// brings one back as a backup is restored, and removes them. A chapter, too, goes only once a version of the writing is
+// kept. Usage: node kept-copy-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 import { UNFOLD, clickFound } from "./tree-unfold.mjs";
 
@@ -72,6 +73,24 @@ await seedDeleted("stara", "Stara zgodba", "Čaša, šola, žaba.");
 await page.open(`http://127.0.0.1:${port}/`, 2500);
 await write();
 
+// A chapter doesn't go when no version of the writing can be kept first.
+await page.clickText(".sidebar-head [role=tab]", "Chapters");
+const CHAPTERS = `[...document.querySelectorAll(".sidebar li button .name")].map((el) => el.textContent.trim())`;
+await until(`${CHAPTERS}.length > 1`);
+const chapters = await page.run(CHAPTERS);
+await page.run(`(window.__PV_HARNESS__.failQuery = "INTO snapshots", true)`);
+await page.clickText(".sidebar button", "Delete");
+await until(`!!document.querySelector(".sidebar button.danger")`, 10);
+await page.click(".sidebar button.danger");
+check("with no version of the writing, a chapter isn't deleted, and she is told", await until(`(document.querySelector(".notice")?.textContent ?? "").includes("Nothing was deleted")`, 40), await page.run(`document.querySelector(".notice")?.textContent.trim() ?? ""`));
+await sleep(2600);
+const stay = await page.run(CHAPTERS);
+const inFile = (await query("SELECT title FROM chapters WHERE project_id <> 'stara'")).flat();
+check("and it is still there", chapters.length > 1 && JSON.stringify(stay) === JSON.stringify(chapters) && inFile.length === chapters.length, JSON.stringify({ chapters, stay, inFile }));
+await page.run(`(window.__PV_HARNESS__.failQuery = "", true)`);
+await page.mouse(".notice .close");
+await page.clickText(".sidebar-head [role=tab]", "Library");
+
 // Deleted for good: a copy first, then it leaves the project.
 const asked = await deleteForGood("Stara zgodba");
 check("deleting for good says a copy is kept", asked.includes("Pensieve keeps one copy of it in its own folder"), asked);
@@ -119,7 +138,9 @@ await page.open(`http://127.0.0.1:${port}/`, 2500);
 await write();
 await page.run(`(window.__PV_HARNESS__.failKept = true)`);
 await deleteForGood("Druga zgodba");
-check("with no copy, nothing is deleted, and she is told why", await until(`(document.querySelector(".statusbar .error")?.innerText ?? "").includes("Nothing was deleted")`, 40), await page.run(`document.querySelector(".statusbar .error")?.innerText ?? ""`));
+check("with no copy, nothing is deleted, and she is told why", await until(`(document.querySelector(".notice")?.innerText ?? "").includes("Nothing was deleted")`, 40), await page.run(`document.querySelector(".notice")?.innerText ?? ""`));
+const bar = await page.run(`document.querySelector(".titlebar .save")?.textContent.trim() ?? ""`);
+check("the window bar goes on saying Saved: her text is", bar === "Saved", bar);
 check("the writing is still there", (await query("SELECT COUNT(*) FROM projects WHERE id = 'druga'"))[0][0] === 1);
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));

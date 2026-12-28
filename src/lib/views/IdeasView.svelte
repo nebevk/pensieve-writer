@@ -26,7 +26,6 @@
     onOpenHandled,
     onOpenElsewhere,
     onOpenInNotes,
-    onSaveError,
   }: {
     /** The open project, whose ideas are written here. */
     projectId: string;
@@ -48,7 +47,6 @@
     /** Opens another project's idea in its own project, to write it there. */
     onOpenElsewhere: (card: IdeaCard) => void;
     onOpenInNotes: (id: string) => void;
-    onSaveError?: (message: string) => void;
   } = $props();
 
   // The open project's notes, ideas and the rest, for the links between them; written here as Notes writes.
@@ -93,10 +91,7 @@
   );
 
   onMount(() => {
-    watchNoteSaves((text) => {
-      message = text;
-      onSaveError?.(text);
-    });
+    watchNoteSaves((text) => (message = text));
     void refresh();
     return () => {
       void flushNoteSave().catch(() => undefined);

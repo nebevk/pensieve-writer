@@ -228,7 +228,7 @@
   {/if}
   {#if error}
     <span class="rule"></span>
-    <span class="error" role="alert">{error}</span>
+    <span class="error" role="alert" title={error}>{error}</span>
   {/if}
   <button type="button" class="with-icon" class:on={zen} onclick={onZen}><Icon name="moon" />{t("zen")}</button>
 </div>

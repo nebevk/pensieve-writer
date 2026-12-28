@@ -203,7 +203,7 @@ await showBackup(backup);
 await page.run(`(window.__PV_HARNESS__.failQuery = "INTO personal_words", true)`);
 await press("Restore 1 writing");
 check("with the words refused, her text is back all the same", await until(`${PAGE}.includes(${JSON.stringify(TEXT)}) && !document.querySelector(".window")`), await page.run(`${PAGE}.slice(-80)`));
-check("and it says what isn't", await until(`(document.querySelector(".write-notice")?.textContent ?? "").includes("words of the personal dictionary")`, 20), await page.run(`document.querySelector(".write-notice")?.textContent.trim() ?? "nothing"`));
+check("and it says what isn't", await until(`(document.querySelector(".notice")?.textContent ?? "").includes("words of the personal dictionary")`, 20), await page.run(`document.querySelector(".notice")?.textContent.trim() ?? "nothing"`));
 await page.run(`(window.__PV_HARNESS__.failQuery = "", true)`);
 check("the ideas lie where they lay there too", same(await showMap(), hers), JSON.stringify(await mapCards()));
 

@@ -48,6 +48,7 @@ await until(`!document.querySelector(".window")`);
 await sleep(400);
 const first = (await ideaRows()).find((row) => row[0] === "Čarovnica");
 check("Enter keeps it among the project's Ideas, tied to no chapter, the second line its text", first?.[1] === "ideas" && first?.[2] === "Živi pri mlinu." && first?.[3] === 0, JSON.stringify(first));
+check("and Home says so", (await page.run(`document.querySelector(".notice")?.textContent.trim() ?? ""`)).startsWith("Saved among the ideas of"), await page.run(`document.querySelector(".notice")?.textContent.trim() ?? "nothing"`));
 
 // From the page she writes on: the window over it, and Escape gives the keyboard back.
 await page.click(".home .continue .go");
@@ -69,7 +70,7 @@ await page.type("Most čez Savo");
 await page.key("Enter", "Enter", 13);
 await until(`!document.querySelector(".window")`);
 await sleep(300);
-check("kept from the page, said in the status bar", (await page.run(`document.body.innerText.includes("Saved among the ideas of")`)) && (await ideaRows()).some((row) => row[0] === "Most čez Savo"));
+check("kept from the page, and said there too", (await page.run(`document.body.innerText.includes("Saved among the ideas of")`)) && (await ideaRows()).some((row) => row[0] === "Most čez Savo"));
 
 // Closed before it was kept: the words are still there the next time, the keyboard after them (NT-9).
 const draft = () => page.run(`(() => { const el = document.querySelector(".window textarea"); return el ? { text: el.value, caret: el.selectionStart } : null; })()`);

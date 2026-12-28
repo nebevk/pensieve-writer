@@ -32,7 +32,7 @@ export type RestoresHost = {
   restore: (backup: BackupContent) => Promise<void>;
   /** A restore done: Settings closes, and the page shows what came back. */
   restored: () => void;
-  /** Said in Settings, under its rows. */
+  /** Said in Settings, under its rows, or in a notice once they are closed. */
   say: (message: string) => void;
 };
 

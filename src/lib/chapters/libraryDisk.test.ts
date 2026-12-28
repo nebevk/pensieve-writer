@@ -78,13 +78,11 @@ describe("the library's folders and projects on disk (IMP-28)", () => {
       },
       movedIn: (source) => said.push(`moved in from ${source}`),
       say: (message) => said.push(`say: ${message}`),
-      fail: (message) => said.push(`fail: ${message}`),
       renamedByFolder: async (file) => void said.push(`named by ${file}`),
       followMove: (from, to) => said.push(`follow ${from} → ${to}`),
       rememberProject: () => said.push("remember"),
       forgetProject: (path) => said.push(`forget ${path}`),
       refreshLibrary: async () => void said.push("refresh"),
-      libraryNotice: (message) => said.push(`library: ${message}`),
       notice: (message) => said.push(`notice: ${message}`),
     });
   });
@@ -125,7 +123,7 @@ describe("the library's folders and projects on disk (IMP-28)", () => {
       throw "A folder can't go inside itself";
     };
     await disk.move(`${LIBRARY}\\Zgodbe`, `${LIBRARY}\\Romani`);
-    expect(said).toEqual(["refresh", "library: A folder can't go inside itself"]);
+    expect(said).toEqual(["refresh", "notice: A folder can't go inside itself"]);
   });
 
   it("doesn't move a folder where it already is, or into itself", async () => {
@@ -140,7 +138,7 @@ describe("the library's folders and projects on disk (IMP-28)", () => {
       throw "Only an empty folder can be deleted; move what's in it out first";
     };
     await disk.deleteFolder(`${LIBRARY}\\Romani`);
-    expect(said).toEqual(["refresh", "library: Only an empty folder can be deleted; move what's in it out first", "refresh"]);
+    expect(said).toEqual(["refresh", "notice: Only an empty folder can be deleted; move what's in it out first", "refresh"]);
   });
 
   it("sends a project of the library to the Recycle Bin and forgets it; never the open one or one elsewhere", async () => {
@@ -216,7 +214,6 @@ describe("the library's folders and projects on disk (IMP-28)", () => {
       `named by ${LIBRARY}\\Brod na reki\\pensieve.db`,
       "moved in from C:\\Users\\Eva\\Desktop\\Brod\\pensieve.db",
       `say: ${MOVED_IN}`,
-      `notice: ${MOVED_IN}`,
       "refresh",
     ]);
     // One in the library already stays where it is.
@@ -232,7 +229,9 @@ describe("the library's folders and projects on disk (IMP-28)", () => {
     await disk.moveOpenProjectIn();
     expect(calls.at(-1)).toBe(`trash_project_folder ${JSON.stringify({ path: `${LIBRARY}\\Brod na reki`, library: LIBRARY })}`);
     expect(session.path).toBe("C:\\Users\\Eva\\Desktop\\Brod\\pensieve.db");
-    expect(said.filter((line) => line.startsWith("fail: "))).toHaveLength(1);
+    const told = said.filter((line) => line.startsWith("say: "));
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatch(/^say: That didn't work\. /);
   });
 
   it("opens her files in their own programs, or says why not", async () => {

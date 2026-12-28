@@ -72,7 +72,7 @@
     <UpdatePill offer={update} {onUpdate} />
   {/if}
   {#if error}
-    <span class="error" role="alert">{error}</span>
+    <span class="error" role="alert" title={error}>{error}</span>
   {/if}
   <span class="backup" class:none={backupState === "none"} class:failed={backupState === "failed"}>
     {#if backupState === "done"}<Icon name="check" />{:else if backupState === "none"}<Icon name="cloudOff" />{/if}

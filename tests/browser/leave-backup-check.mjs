@@ -1,6 +1,6 @@
 // The project she leaves is backed up (ARCH-18): the hourly backup covers only the open project, so a project she
 // switched away from waited for its next turn. Each project's last backup is remembered on its own, so switching
-// back and forth writes no copy of the same. Usage: node leave-backup-check.mjs [port]
+// back and forth writes no copy of the same. A failure said while she was away is taken back once that backup works. Usage: node leave-backup-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 import { clickFound } from "./tree-unfold.mjs";
 
@@ -80,6 +80,19 @@ await typeAtEnd("Še nekaj besed.");
 await openProject("Druga zgodba");
 check("a project changed since its last backup is backed up again as she leaves", (await backupsOf(first)) === 2, `${await backupsOf(first)}`);
 check("and she is where she went", (await title()) === "Druga zgodba");
+
+// One that fails while she is in another window is said when she is back only if it is still so (ST-12).
+const SAID = `[...document.querySelectorAll(".notice")].some((el) => el.textContent.includes("Backup failed."))`;
+await typeAtEnd("Še ena vrstica.");
+await page.run(`(window.__PV_HARNESS__.emit("tauri://blur"), window.__PV_HARNESS__.folderGone = true)`);
+await openProject("My first project");
+check("a backup that failed as she left is said", await until(SAID, 20));
+await page.run(`(window.__PV_HARNESS__.folderGone = false, true)`);
+await openProject("Druga zgodba");
+check("another project's that works leaves it said", await page.run(SAID));
+await openProject("My first project");
+await page.run(`(window.__PV_HARNESS__.emit("tauri://focus"), true)`);
+check("its own takes it back, before she has read it", !(await page.run(SAID)) && (await backupsOf(second)) === 2, `${await backupsOf(second)} of the second`);
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);

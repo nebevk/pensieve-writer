@@ -5,7 +5,7 @@ paths:
   - "src/lib/storage/**"
   - "src/lib/save/**"
 ---
-- Autosave two seconds after typing stops, at least every ten seconds while she types on, when the window loses focus, and before anything that changes the project (a switch, a restore, an export, an update, closing). The status bar says saved, saving or why it failed (`src/lib/save/autosave.ts`).
+- Autosave two seconds after typing stops, at least every ten seconds while she types on, when the window loses focus, and before anything that changes the project (a switch, a restore, an export, an update, closing). The window bar says saved, saving or why it failed (`src/lib/save/autosave.ts`), and "Not saved" only of her text, notes and to-dos: a backup, or something she asked for, that fails is said in a notice (`src/lib/notices.svelte.ts`, ST-12), and the Word copy's failure in Settings.
 - Writes are crash-safe. SQLite runs in WAL mode with full sync. Files Pensieve writes outside SQLite (backups, `prefs.json`, exports, the Word copy, kept copies) go through `src-tauri/src/disk.rs`: a temporary file, flushed to disk, then renamed into place. Never write a file in place.
 - All SQL lives in `src/lib/storage/`. Every database call goes through the one queue in `sqlite.ts` (`enqueue`), so writes never interleave and a write asked for before a switch can't land in the next project's file. Notes and to-dos are saved through their own queue in `organize.ts`, which keeps a failed write for the next try.
 - A chapter is stored as ProseMirror JSON plus a plain-text copy for counts, search and export. The file carries a schema version; `ensureSchema` in `sqlite.ts` upgrades it, after keeping a `VACUUM INTO` copy beside it. There are no Rust-side migrations.

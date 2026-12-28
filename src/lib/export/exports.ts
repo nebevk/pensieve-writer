@@ -15,10 +15,8 @@ export type ExportsHost = {
   prefs: () => Prefs;
   /** Saves what she has typed, so an export has it. */
   saveFirst: () => Promise<void>;
-  /** Said in Settings, under its rows. */
+  /** Said in Settings, under its rows, or in a notice once they are closed. */
   say: (message: string) => void;
-  /** Said where a failed save is. */
-  fail: (message: string) => void;
 };
 
 /** The open writing out of Pensieve, from Settings: as a Word file, Markdown or plain text where she chooses, or as clean HTML on the clipboard. */
@@ -70,7 +68,7 @@ export class Exports {
       await navigator.clipboard.writeText(chaptersToHtml(book.title || APP_NAME, book.chapters));
       host.say(t("copiedHtml"));
     } catch (error) {
-      host.fail(errorMessage(error));
+      host.say(t("didNotWork", { message: errorMessage(error) }));
     }
   }
 }

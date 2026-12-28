@@ -11,6 +11,7 @@ import {
   type NoteCategory,
   type Task,
 } from "$lib/storage/organize";
+import { errorMessage } from "$lib/save/autosave";
 import { snapshotSavedWriting } from "$lib/storage/sqlite";
 import { t } from "$lib/ui.svelte";
 
@@ -59,7 +60,7 @@ export class NotesStore {
       this.error = "";
     } catch (error) {
       // The lists keep what they had, and say why.
-      this.error = error instanceof Error ? error.message : String(error);
+      this.error = errorMessage(error);
     }
   }
 

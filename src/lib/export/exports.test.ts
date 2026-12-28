@@ -51,7 +51,6 @@ describe("Settings' exports (IMP-28)", () => {
       prefs: () => defaultPrefs(),
       saveFirst: async () => void events.push("saved first"),
       say: (message) => events.push(`say: ${message}`),
-      fail: (message) => events.push(`fail: ${message}`),
     });
   });
 
@@ -87,13 +86,13 @@ describe("Settings' exports (IMP-28)", () => {
     expect(events.at(-1)).toBe(`say: ${writeFails}`);
   });
 
-  it("clean HTML on the clipboard, said; one the clipboard refuses is said where a failed save is", async () => {
+  it("clean HTML on the clipboard, said; one the clipboard refuses is said too", async () => {
     await exporter.copyHtml();
     expect(copied).toContain("<h1>Zgodbe: ob reki?</h1>");
     expect(copied).toContain("Čaša, šola, žaba.");
     expect(events).toEqual(["saved first", "say: Copied clean HTML"]);
     writing = createWriting("NE", "Prvo");
     await exporter.copyHtml();
-    expect(events.at(-1)).toBe("fail: Document is not focused.");
+    expect(events.at(-1)).toBe("say: That didn't work. Document is not focused.");
   });
 });

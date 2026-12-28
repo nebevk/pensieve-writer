@@ -97,7 +97,7 @@ await sleep(500);
 await caret(0, 2);
 await page.key("m", "KeyM", 77, 3);
 await sleep(500);
-const notice = await page.run(`document.querySelector(".write-notice")?.textContent ?? ""`);
+const notice = await page.run(`document.querySelector(".notice")?.textContent ?? ""`);
 check("a comment on the title is turned away", /not in the title/.test(notice) && !document_has_comment(await page.run(`document.querySelectorAll(".paper .ProseMirror .comment").length`)), notice);
 
 // A Heading 1 at the end begins a part once named and left; its first chapter's title gets the keyboard.

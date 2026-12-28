@@ -32,7 +32,6 @@ export async function chooseImageFile(): Promise<string | null> {
   return typeof selected === "string" ? selected : null;
 }
 
-/** A Word, text or Markdown file to start a project from. */
 /** Word, text or Markdown files she picks: one, or several when `several`; `near` is where the picker opens. */
 export async function chooseDocumentFiles(several: boolean, near = ""): Promise<string[]> {
   const selected = await open({

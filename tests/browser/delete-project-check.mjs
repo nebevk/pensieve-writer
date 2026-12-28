@@ -115,9 +115,9 @@ await until(`!!document.querySelector(".tree-menu .question")`);
 check("Del on a project asks the same question", (await question()).startsWith("Move “Zgodbe ob reki” and everything in its folder"), await question());
 await choose("Move to the Recycle Bin");
 const refused = "Windows couldn't move the folder to the Recycle Bin; close what has it open and try again";
-check("a folder Windows won't move stays, and Home says why", await until(`[...document.querySelectorAll("[role=alert]")].some((el) => el.textContent.trim() === ${JSON.stringify(refused)})`), await page.run(`[...document.querySelectorAll("[role=alert]")].map((el) => el.textContent.trim()).join(" | ")`));
+check("a folder Windows won't move stays, and Home says why", await until(`[...document.querySelectorAll(".notice")].some((el) => el.textContent.trim() === ${JSON.stringify(refused)})`), await page.run(`[...document.querySelectorAll(".notice")].map((el) => el.textContent.trim()).join(" | ")`));
 check("nothing of it went", (await hasRow("Zgodbe ob reki")) && (await trashed()).length === 1 && "zgodbe-ob-reki" in ((await prefs()).samples ?? {}));
-check("Home's message goes by itself", await until(`![...document.querySelectorAll("[role=alert]")].some((el) => el.textContent.trim() === ${JSON.stringify(refused)})`, 60));
+check("Home's message goes by itself", await until(`![...document.querySelectorAll(".notice")].some((el) => el.textContent.trim() === ${JSON.stringify(refused)})`, 100));
 await page.run(`window.__PV_HARNESS__.openPools.delete(${JSON.stringify(river)}), true`);
 
 // A project kept elsewhere is only taken off the list.

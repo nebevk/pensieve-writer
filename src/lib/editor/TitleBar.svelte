@@ -77,7 +77,7 @@
   {/if}
   <p class="save" class:quiet={saveState === "saving" || saveState === "unsaved"} class:problem={saveState === "error"}>
     {#if error}
-      <span class="error" role="alert">{error}</span>
+      <span class="error" role="alert" title={error}>{error}</span>
     {/if}
     {#if saveState === "saved"}
       <svg viewBox="0 0 16 16" aria-hidden="true">

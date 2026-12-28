@@ -20,10 +20,12 @@ export type CopiesHost = {
   /** Saves what she has written, the notes too. */
   flush: () => Promise<void>;
   libraryRoot: () => string;
-  /** Says something in Settings, under the copies. */
+  /** Says something in Settings, under the copies, or in a notice once they are closed. */
   say: (message: string) => void;
-  /** A problem shown in the window bar. */
+  /** An automatic backup failed: a whole sentence, for a notice. */
   fail: (message: string) => void;
+  /** What `fail` said is no longer so: that backup works again. */
+  mended: (message: string) => void;
 };
 
 /** A name Windows takes for a file: the title without the characters it refuses. */
@@ -56,6 +58,9 @@ export class DriveBackup {
   // When an automatic backup last failed. The next try waits a quarter of an hour, not a minute (owner,
   // 15 October): each try reads and packs the whole project, for a folder that is likely still missing.
   #failedAt = -Infinity;
+  // Why each project's last backup failed, as she was told: one that goes on failing is said once, until that
+  // project's own works again. Another's failure is news: what she wrote there is in no backup.
+  #told = new Map<string, string>();
 
   constructor(host: CopiesHost) {
     this.#host = host;
@@ -67,24 +72,31 @@ export class DriveBackup {
     if (!host.writing() || !host.prefs().backupFolder || host.switching()) return Promise.resolve();
     if (this.#running) return this.#running;
     const folder = host.prefs().backupFolder;
+    const project = host.shelf()?.projectId ?? "";
     this.#running = (async () => {
       try {
         await host.flush();
         if (!host.writing()) return;
         // Automatic backups skip identical copies, so idle hours, or switching back and forth, don't push older
         // versions out of the folder: each project's last one is remembered on its own (ARCH-18).
-        const result = await writeBackup(folder, (project) => (announce ? "" : (host.prefs().backupSignatures[project] ?? "")));
+        const result = await writeBackup(folder, (id) => (announce ? "" : (host.prefs().backupSignatures[id] ?? "")));
         host.setPrefs({
           lastBackupAt: new Date().toISOString(),
           lastBackupError: "",
           backupSignatures: { ...host.prefs().backupSignatures, [result.projectId]: result.signature },
         });
+        const told = this.#told.get(project);
+        this.#told.delete(project);
+        // Said while she was in another window, it waits for her still. Another project's, for the same reason, is still so.
+        if (told && ![...this.#told.values()].includes(told)) host.mended(t("backupFailedMessage", { message: told }));
         if (announce) host.say(result.path ? t("savedTo", { path: result.path }) : t("saved"));
       } catch (error) {
         const message = errorMessage(error);
         host.setPrefs({ lastBackupError: message });
-        if (announce) host.say(message);
-        else host.fail(t("backupFailedMessage", { message }));
+        const failed = t("backupFailedMessage", { message });
+        if (announce) host.say(failed);
+        else if (message !== this.#told.get(project)) host.fail(failed);
+        this.#told.set(project, message);
         throw error;
       } finally {
         this.#running = null;
@@ -111,7 +123,7 @@ export class DriveBackup {
       if (waitedLess(Date.parse(prefs.lastBackupAt), 60 * 60 * 1000)) return;
       if (waitedLess(this.#failedAt, 15 * 60 * 1000)) return;
       this.run(false).catch(() => {
-        // Shown in the window bar already.
+        // Said already, and Home and Settings go on showing it.
         this.#failedAt = Date.now();
       });
     }, 60_000);
@@ -132,6 +144,7 @@ export class DriveBackup {
       await this.#running?.catch(() => undefined);
       host.setPrefs({ backupFolder: folder, lastBackupAt: "", lastBackupError: "", backupSignatures: {} });
       this.#failedAt = -Infinity;
+      this.#told.clear();
     } catch (error) {
       host.say(errorMessage(error));
       return;
@@ -142,7 +155,7 @@ export class DriveBackup {
 }
 
 /**
- * The Word copy (SV-9): "<title>.docx" in a folder of her choosing, kept up to date. It is written only when
+ * The Word copy (SV-6): "<title>.docx" in a folder of her choosing, kept up to date. It is written only when
  * the writing or its look changed, and never over a copy changed in Word or a file Pensieve didn't make.
  */
 export class WordCopy {

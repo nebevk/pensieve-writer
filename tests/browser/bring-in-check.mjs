@@ -71,7 +71,6 @@ const chooseInMenu = async (label) => {
   return page.run(`(() => { const el = [...document.querySelectorAll(".tree-menu button")].find((b) => b.querySelector(".label")?.textContent.trim() === ${JSON.stringify(label)}); if (!el) return false; el.click(); return true; })()`);
 };
 const titleBar = () => page.run(`document.querySelector(".titlebar .project")?.textContent.trim() ?? ""`);
-const pageNotice = () => page.run(`document.querySelector(".notice, .write-notice, [role=status]")?.textContent.trim() ?? document.body.innerText`);
 // Files dropped from Explorer onto `target`, as the window gets them: names and bytes (base64).
 const drop = (target, files, type = "drop") =>
   page.run(`(() => {

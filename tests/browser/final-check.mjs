@@ -20,7 +20,7 @@ const until = async (expression, tries = 60) => {
 };
 const lines = () => page.run(`[...document.querySelectorAll(".paper .ProseMirror > *")].map((el) => el.tagName + ":" + el.textContent.trim().slice(0, 24))`);
 const names = () => page.run(`[...document.querySelectorAll(".sidebar li button .name")].map((el) => el.textContent.trim())`);
-const notice = () => page.run(`document.querySelector(".write-notice")?.textContent.replace(/\\s+/g, " ").trim() ?? ""`);
+const notice = () => page.run(`[...document.querySelectorAll(".notice")].map((el) => el.textContent.replace(/\\s+/g, " ").trim()).join(" | ")`);
 const toEnd = () => page.run(`(() => { const editor = document.querySelector(".paper .ProseMirror"); editor.focus(); const range = document.createRange(); range.selectNodeContents(editor); range.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(range); return true; })()`);
 const setStyle = (value) => page.run(`(() => { const select = [...document.querySelectorAll("select")].find((el) => [...el.options].some((option) => option.value === "h2")); select.value = ${JSON.stringify(value)}; select.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
 const caret = async (index, offset) => {

@@ -38,6 +38,7 @@
   import { tourFor, type TourPlace } from "$lib/views/tours";
   import Dashboard from "$lib/views/Dashboard.svelte";
   import HomeHeader from "$lib/views/HomeHeader.svelte";
+  import NoticeSlips from "$lib/views/NoticeSlips.svelte";
   import ChapterPanel from "$lib/views/ChapterPanel.svelte";
   import { PAPER, SHEET_GAP, flushPrefs, loadPrefs, loadPrefsFile, manuscriptFamily, pageWidthValue, resolvedTheme, savePrefs, type Prefs } from "$lib/prefs";
   import { duplicateChapterIn, insertChapterAfter, patchChapter, removeChapter, renameChapterIn, reorderChapterList, setChapterText } from "$lib/chapters/mutate";
@@ -61,6 +62,7 @@
   import { everyProject, readEach } from "$lib/views/everyProject";
   import { addWriting, joinWordsAndPlaces, keepSnapshot, loadWriting, openShelf, readOpenShelf, readProjectIdeas, readProjectText, readWritingTexts, restoreFromBackup, setShelf, setWritingFields, sqliteStorage, type NewProject, type OpenedProject } from "$lib/storage/sqlite";
   import { NotesStore } from "$lib/notes.svelte";
+  import { Notices } from "$lib/notices.svelte";
   import { Session } from "$lib/session.svelte";
   import type { Editor as TiptapEditor } from "@tiptap/core";
   import type { NodeSelection } from "@tiptap/pm/state";
@@ -107,6 +109,9 @@
   // Whether the open page was given a part line when it opened. Chapters can be reordered while it is
   // open, and its page is read against what it showed (chapters/page.ts, applyPage).
   let editorBegan = false;
+  // The page as the writing has it: as it opened, or as it was last read into the writing. A page that closes still
+  // like this has nothing to hand back, so leaving Write with nothing changed saves nothing (IMP-102).
+  let takenPage: unknown = null;
   // The writing the open page belongs to, and whether that writing was split into chapters when it opened:
   // the page goes back into that writing, read as it was shown, even if another one is open by then.
   let editorWriting = "";
@@ -151,7 +156,7 @@
         activeId = open(restored);
         void loadOrganizer();
       }),
-    fail: (message) => (saveStatus = { state: "error", message }),
+    fail: didNotWork,
   });
   // The project's notes and to-dos, one copy for the page, the panel and the library, with the note shown in
   // the panel beside the page (owner, 12 October) as a draft while she types it (ARCH-13, notes.svelte.ts).
@@ -187,9 +192,8 @@
   /** A comment just added, whose card takes the keyboard. */
   let commentFocus = $state("");
   let commentCount = $state(0);
-  /** A short message over the page, such as why a comment could not be added. */
-  let writeNotice = $state("");
-  let noticeTimer = 0;
+  // What Pensieve tells her that isn't about saving, at the top of the window in every view (notices.svelte.ts).
+  const notices = new Notices();
   // The app opens on Home, as in the design; "Continue writing" goes back to the last chapter.
   let view = $state<"write" | "home" | "notes" | "ideas" | "todos" | "outline" | "book" | "settings">("home");
   let backupMessage = $state("");
@@ -199,7 +203,7 @@
     writingId: () => writingId,
   });
   // Her own words for the spell checker, in Settings (personalWords.svelte.ts, IMP-28).
-  const personalWords = new PersonalWords({ oneAtATime, say: (message) => (backupMessage = message) });
+  const personalWords = new PersonalWords({ oneAtATime, say });
   let settingsOpen = $state(false);
   // Tutorial tips (owner, 8 October): the first time she reaches Home, Write, Notes or the Book, until
   // she stops them. Not over Settings or in Zen, and a moment after the place appears, so passing
@@ -239,8 +243,9 @@
       await autosave.flush();
     },
     libraryRoot: () => libraryRoot,
-    say: (message: string) => (backupMessage = message),
-    fail: (message: string) => (saveStatus = { state: "error", message }),
+    say,
+    fail: notice,
+    mended: (message: string) => notices.unsay(message),
   };
   const driveBackup = new DriveBackup(copiesHost);
   const wordCopy = new WordCopy(copiesHost);
@@ -421,8 +426,13 @@
 
   onMount(() => {
     let disposed = false;
-    // The pomodoro's chime comes with a word on the page.
-    onPomodoroTurn((phase) => notice(phase === "break" ? t("pomodoroBreakNow", { rest: pomodoro.rest }) : t("pomodoroBackNow")));
+    // The pomodoro's chime comes with a notice.
+    onPomodoroTurn((phase) => {
+      const rest = t("pomodoroBreakNow", { rest: pomodoro.rest });
+      // Both turns can come while she is in another window: the break that is over isn't said any more.
+      if (phase !== "break") notices.unsay(rest);
+      notice(phase === "break" ? rest : t("pomodoroBackNow"));
+    });
     let unlistenClose: (() => void) | undefined;
     let unlistenFocus: (() => void) | undefined;
     let unlistenSession: (() => void) | undefined;
@@ -512,6 +522,7 @@
           }
         });
         unlistenFocus = await win.onFocusChanged(({ payload: focused }) => {
+          notices.here(focused);
           // Back in the window: the library may have changed in Explorer meanwhile.
           if (focused) void refreshLibrary();
           if (!focused) {
@@ -637,19 +648,23 @@
     }
   }
 
+  /** Says something at the top of the window, whatever view or window is open. */
   function notice(message: string) {
-    writeNotice = message;
-    window.clearTimeout(noticeTimer);
-    noticeTimer = window.setTimeout(() => (writeNotice = ""), Math.max(3500, message.length * 70));
+    notices.say(message);
   }
 
-  /** Something the library says (a folder that stays where it is, say) where she is: above the page, or on Home. */
-  function libraryNotice(message: string) {
-    if (view !== "home") return notice(message);
-    homeNotice = message;
-    window.setTimeout(() => {
-      if (homeNotice === message) homeNotice = "";
-    }, 6000);
+  /**
+   * What she asked for didn't happen, and why. "Not saved" is only what the page's save says (autosave, savePageInto),
+   * and the notes' (watchNoteSaving).
+   */
+  function didNotWork(message: string) {
+    notice(t("didNotWork", { message }));
+  }
+
+  /** What a button in Settings did: under its section while they are open, else a notice. */
+  function say(message: string) {
+    if (settingsOpen) backupMessage = message;
+    else notice(message);
   }
 
   /** Comments the selection, or the word at the cursor, and puts the keyboard in the new card. */
@@ -681,7 +696,7 @@
     try {
       await saveTask(task);
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
       return;
     }
     const { removeComment } = await import("$lib/editor/comments");
@@ -699,7 +714,7 @@
     try {
       await saveNote(note);
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
       return;
     }
     const { removeComment } = await import("$lib/editor/comments");
@@ -722,7 +737,7 @@
     try {
       await saveTask(next);
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
       void loadOrganizer();
     }
   }
@@ -742,7 +757,7 @@
     try {
       await saveTask(task);
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
       void loadOrganizer();
     }
   }
@@ -750,7 +765,7 @@
   /**
    * The selection bar's note (owner, 12 October). Words that are a name are linked to the note of that
    * name (or other name), made if there is none yet; a longer passage is quoted in a new note, to be named.
-   * Either is tied to the chapter and opens in the note window, or where a note is pinned.
+   * Either is tied to the chapter and opens beside the page.
    */
   async function noteFromSelection() {
     const editor = textEditor;
@@ -765,7 +780,7 @@
       try {
         await saveNote(note);
       } catch (error) {
-        reportSaveError(errorMessage(error));
+        didNotWork(errorMessage(error));
         return;
       }
       notesStore.added(note);
@@ -781,7 +796,7 @@
       try {
         await saveNote(note);
       } catch (error) {
-        reportSaveError(errorMessage(error));
+        didNotWork(errorMessage(error));
         return;
       }
       notesStore.added(note);
@@ -817,7 +832,7 @@
     try {
       note = await currentNote(id);
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
       return;
     }
     if (!note || asked !== noteAsked) return;
@@ -903,7 +918,7 @@
     try {
       await saveTask(task);
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
       void loadOrganizer();
     }
   }
@@ -923,8 +938,8 @@
     find.notice = "";
     const here = hit.path.toLowerCase() === session.path.toLowerCase();
     if (hit.kind === "note") {
-      if (!here) await openFromLibrary(hit.path);
-      view = "write";
+      if (here) view = "write";
+      else await openFromLibrary(hit.path);
       noteToShow = hit.noteId;
       return;
     }
@@ -934,8 +949,8 @@
       return;
     }
     pageFind = { id: hit.chapterId, query: find.query, nth: hit.nth };
+    // Once open, it is in Write. A project that isn't there any more leaves her where she is, where it is said.
     await openFromLibrary(hit.path, { writingId: hit.writingId, chapterId: hit.chapterId });
-    view = "write";
   }
 
   /** The open writing with the page's words as they are now, leaving the page and the writing as they are. */
@@ -962,6 +977,7 @@
     });
     writing = withArticleTitle(result.writing);
     editorBegan = result.began;
+    takenPage = editor.state.doc;
   }
 
   /**
@@ -971,6 +987,9 @@
    * the book as it is by then.
    */
   function updateChapter(id: string, page: DocumentJson) {
+    // Nothing changed on it since it opened, or since a save last read it: the writing has it already. A page changed
+    // and changed back is another document, and goes into the writing as any other.
+    if (id === editorChapter && textEditor && !textEditor.isDestroyed && textEditor.state.doc === takenPage) return;
     // What the page showed when it opened is read now: by the time the microtask runs, the next one may be open.
     const options = { began: id === editorChapter ? editorBegan : undefined, split: editorSplit };
     const owner = editorWriting;
@@ -992,7 +1011,7 @@
       const target = await loadWriting(owner);
       await sqliteStorage.save(withArticleTitle(applyPage(target, id, page, new Date().toISOString(), t("untitled"), options).writing));
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      saveStatus = { state: "error", message: errorMessage(error) };
     }
   }
 
@@ -1204,10 +1223,11 @@
         keepToday(before);
         activeId = back.sourceId;
         autosave.schedule();
-        await autosave.flush();
+        // The split is taken back by now: a save that fails says so itself, and is tried again.
+        await autosave.flush().catch(() => undefined);
       });
     } catch (error) {
-      saveStatus = { state: "error", message: errorMessage(error) };
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -1379,7 +1399,8 @@
     try {
       await keepSnapshot(writing);
     } catch (error) {
-      saveStatus = { state: "error", message: errorMessage(error) };
+      const title = writing.chapters.find((chapter) => chapter.id === id)?.title || t("untitled");
+      notice(t("deleteNotKept", { title, message: errorMessage(error) }));
       return;
     }
     const removed = removeChapter(writing, id);
@@ -1433,8 +1454,7 @@
     writing: () => writing,
     prefs: () => prefs,
     saveFirst,
-    say: (message) => (backupMessage = message),
-    fail: (message) => reportSaveError(message),
+    say,
   });
 
   // Print asked for while the Book view still lays out its pages: it prints once they are all there,
@@ -1509,7 +1529,7 @@
       settingsOpen = false;
       view = "write";
     },
-    say: (message) => (backupMessage = message),
+    say,
   });
 
   /** From the restore guide: Settings closes, and the library beside the page shows the Deleted folder open. */
@@ -1529,7 +1549,7 @@
       view = "write";
       notice(t("rescueBack"));
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -1604,10 +1624,6 @@
       void personalWords.refresh();
       void loadOrganizer();
     });
-  }
-
-  function reportSaveError(message: string) {
-    saveStatus = { state: "error", message };
   }
 
   function setChapterLanguage(language: WritingLanguage) {
@@ -1699,7 +1715,7 @@
       prefs = { ...prefs, writingDay: dayKey(new Date(clock)), dayStartWords: writingWords - written };
       activeId = chapterToOpen(opened.writing, target.chapterId);
       // She opened a project herself: what Home said at the start is done.
-      homeNotice = "";
+      notices.projectOpened();
       // Its own files show in the tree.
       void refreshLibrary();
       rememberProject();
@@ -1737,7 +1753,7 @@
     const saved = prefs.projectPath.trim();
     let path = saved;
     if (saved && !(await invoke<boolean>("project_file_exists", { path: saved }))) {
-      homeNotice = t("projectFolderMissing", { path: folderOf(saved).path });
+      notices.say(t("projectFolderMissing", { path: folderOf(saved).path }), true);
       path = "";
     }
     // Before the library, books lived in the app folder: one she wrote in there still opens.
@@ -1756,7 +1772,7 @@
           fresh = { title: projectName(path), writingTitle: t("untitled"), welcome: !saved };
         } catch (error) {
           // The library folder can't be written to: the project goes in the app folder, and Home says why.
-          homeNotice = errorMessage(error);
+          notices.say(t("libraryUnwritable", { message: errorMessage(error) }), true);
           path = await invoke<string>("default_project_path");
           fresh = { title: t("firstProjectName"), writingTitle: t("untitled"), welcome: true };
         }
@@ -1771,9 +1787,6 @@
     if (last?.writingId !== opened.writing.id) prefs = { ...prefs, writingDay: dayKey(new Date(clock)), dayStartWords: writingWords };
     void refreshLibrary();
   }
-
-  /** Something to tell her on Home at the start: a project that wasn't where it was, or a library that can't be written to. */
-  let homeNotice = $state("");
 
   /** The library folder: the one she chose, or Documents\Pensieve (her home folder's when Documents is synced). */
   async function libraryFolderPath(): Promise<string> {
@@ -1803,7 +1816,8 @@
     try {
       shelf = await readOpenShelf();
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      // What she did is done; only its row waits for the next reading.
+      notice(errorMessage(error));
     }
   }
 
@@ -1865,7 +1879,7 @@
       if (left) void wordCopy.update(false, left);
       await refreshShelf();
     } catch (error) {
-      saveStatus = { state: "error", message: errorMessage(error) };
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -1879,11 +1893,13 @@
       }
       // Opening a missing file would quietly make an empty project in its place.
       if (!(await invoke<boolean>("project_file_exists", { path }))) {
-        throw new Error(t("projectFolderMissing", { path: folderOf(path).path }));
+        // On Home it stays, as at the start (ST-12); in Write's library she is told in passing.
+        notices.say(t("projectFolderMissing", { path: folderOf(path).path }), view === "home");
+        return;
       }
       await useProjectFile(path, target);
     } catch (error) {
-      saveStatus = { state: "error", message: errorMessage(error) };
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -1916,7 +1932,6 @@
     });
   });
 
-  /** The name of a new writing, folder or project, checked; the message to show beside it when it won't do. */
   /** The search across every project, while open: the words it started with. */
   let searchAsk = $state<{ query: string } | null>(null);
   /** The words to find on a chapter's page once it opens, from the search across projects. */
@@ -1974,13 +1989,14 @@
   async function openIdeaInItsProject(card: IdeaCard) {
     try {
       if (!(await invoke<boolean>("project_file_exists", { path: card.path }))) {
-        throw new Error(t("projectFolderMissing", { path: folderOf(card.path).path }));
+        notice(t("projectFolderMissing", { path: folderOf(card.path).path }));
+        return;
       }
       await useProjectFile(card.path, {}, false);
       view = "ideas";
       ideaOpen = { id: card.id, at: Date.now() };
     } catch (error) {
-      saveStatus = { state: "error", message: errorMessage(error) };
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -1995,7 +2011,7 @@
     try {
       await saveNote(note);
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
       return false;
     }
     notesStore.added(note);
@@ -2064,7 +2080,7 @@
     try {
       bringIn("add", await chooseDocuments(true));
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -2079,7 +2095,7 @@
       const near = prefs.wordCopyFolder ? copyPathFor(prefs.wordCopyFolder, wordCopy.fileName(writing), writing.id, prefs.wordCopies) : "";
       bringIn("replace", await chooseDocuments(false, near));
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -2094,7 +2110,7 @@
     const target = dropTarget();
     if (!target) return;
     const kept = droppedDocuments(files);
-    if (kept.length < files.length) libraryNotice(t("dropOnlyDocuments"));
+    if (kept.length < files.length) notice(t("dropOnlyDocuments"));
     if (kept.length === 0) return;
     if (target === "writing") return bringIn("add", kept);
     newProjectAsk = { parent: libraryRoot, dropped: kept };
@@ -2125,7 +2141,7 @@
     loadOrganizer,
     moveChapterLinks: (removed, kept) => notesStore.moveChapterLinks(removed, kept),
     notice,
-    fail: reportSaveError,
+    fail: didNotWork,
   });
 
   /** A new note in a group of the project's notes (or tied to a chapter), opened over the page to write it. */
@@ -2135,16 +2151,16 @@
       // A note named in the library has its name; one made with the panel's + is named first.
       if (note) showNote(note.id, !title.trim());
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
     }
   }
 
-  /** A change to the notes from a tree (notes.svelte.ts); one that fails is said where a failed save is. */
+  /** A change to the notes from a tree (notes.svelte.ts); one that fails is said in a notice. */
   async function fromTree(change: Promise<void>) {
     try {
       await change;
     } catch (error) {
-      reportSaveError(errorMessage(error));
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -2196,7 +2212,6 @@
     rememberProject,
     forgetProject,
     refreshLibrary,
-    libraryNotice,
     notice,
     named: (path, opened) => namedByFolder(path, opened),
     movedIn: (source, opened) => {
@@ -2204,8 +2219,7 @@
       shelf = opened.shelf;
       rememberProject();
     },
-    say: (message) => (backupMessage = message),
-    fail: (message) => reportSaveError(message),
+    say,
   });
 
   /** A web or e-mail link in her text, opened in her browser or mail program. */
@@ -2296,7 +2310,7 @@
       }
     },
     refreshLibrary,
-    say: (message) => (backupMessage = message),
+    say,
   });
 
   /** Opens a project file from anywhere on the computer; one outside the library is listed under Elsewhere. */
@@ -2306,7 +2320,7 @@
       if (!path) return;
       await useProjectFile(path);
     } catch (error) {
-      saveStatus = { state: "error", message: errorMessage(error) };
+      didNotWork(errorMessage(error));
     }
   }
 
@@ -2368,7 +2382,7 @@
     onUpdate={() => void updates.install()}
     {prefs}
     now={clock}
-    error={shownSave.state === "error" ? shownSave.message : homeNotice}
+    error={shownSave.state === "error" ? shownSave.message : ""}
     appearance={resolvedTheme(prefs.theme, new Date(clock))}
     {settingsOpen}
     onLanguage={() => (prefs = { ...prefs, uiLanguage: prefs.uiLanguage === "sl" ? "en" : "sl" })}
@@ -2515,15 +2529,6 @@
         onClose={() => find.close()}
       />
     {/if}
-    {#if splitBack}
-      <!-- A heading just made a new chapter: a few seconds to take it back, as Ctrl+Z can't reach it. -->
-      <p class="write-notice" role="status">
-        {t("splitNotice", { title: splitBack.title })}
-        <button type="button" class="notice-undo" onclick={() => void takeBackSplit()}>{t("undo")}</button>
-      </p>
-    {:else if writeNotice}
-      <p class="write-notice" role="status">{writeNotice}</p>
-    {/if}
     {#if selectedFootnote}
       {@const note = selectedFootnote}
       <div class="footnote-edit">
@@ -2593,6 +2598,7 @@
                     textEditor = next;
                     editorChapter = next ? chapter.id : "";
                     if (next) {
+                      takenPage = next.state.doc;
                       editorBegan = startsPart(chapters, chapters.findIndex((item) => item.id === chapter.id));
                       editorWriting = writing?.id ?? "";
                       editorSplit = writing?.split ?? true;
@@ -2794,7 +2800,6 @@
           focusChapterId={activeId ?? ""}
           openRequest={noteOpenRequest}
           onOpenHandled={() => (noteOpenRequest = null)}
-          onSaveError={reportSaveError}
           onShowTodos={() => (view = "todos")}
         />
         {/key}
@@ -2815,7 +2820,6 @@
             onOpenHandled={() => (ideaOpen = null)}
             onOpenElsewhere={(card) => void openIdeaInItsProject(card)}
             onOpenInNotes={openNoteInView}
-            onSaveError={reportSaveError}
           />
         {/key}
       {:else if view === "todos" && TodosPart.current}
@@ -2825,7 +2829,6 @@
           {projectId}
           store={notesStore}
           {chapters}
-          onSaveError={reportSaveError}
           onShowNotes={() => (view = "notes")}
         />
         {/key}
@@ -3041,6 +3044,18 @@
       onLater={() => rescue.later()}
     />
   {/if}
+  <!-- What Pensieve tells her, in every view and over any window. A heading that just made a new chapter can be taken
+       back here for a few seconds, as Ctrl+Z can't reach it. -->
+  <NoticeSlips
+    {notices}
+    home={view === "home"}
+    {zen}
+    column={prefs.columnRem}
+    under={shownSave.state === "error"}
+    offer={splitBack && view === "write"
+      ? { text: t("splitNotice", { title: splitBack.title }), onUndo: () => void takeBackSplit(), onClose: () => (splitBack = null) }
+      : null}
+  />
 </div>
 
 <style>
@@ -3441,36 +3456,6 @@
       opacity: 1;
       transform: none;
     }
-  }
-
-  .write-notice {
-    position: absolute;
-    top: 12px;
-    left: 50%;
-    z-index: 3;
-    transform: translateX(-50%);
-    margin: 0;
-    padding: 6px 12px;
-    border: 1px solid var(--pv-line-strong);
-    border-radius: var(--pv-radius-sm);
-    background: var(--pv-chrome);
-    color: var(--pv-text-muted);
-    font-size: var(--pv-text-md);
-    box-shadow: var(--pv-shadow-slip);
-  }
-
-  .notice-undo {
-    margin-left: 8px;
-    border: 0;
-    padding: 0;
-    background: none;
-    color: var(--pv-accent);
-    font: inherit;
-    font-weight: 600;
-  }
-
-  .notice-undo:hover {
-    text-decoration: underline;
   }
 
   .footnote-edit {

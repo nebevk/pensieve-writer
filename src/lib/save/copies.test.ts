@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Writing } from "$lib/model";
+import type { Shelf, Writing } from "$lib/model";
 import type { Prefs } from "$lib/prefs";
 import { chooseBackupFolder, writeBackup } from "$lib/storage/backup";
 import { DriveBackup, copyPathFor } from "./copies.svelte";
 
 vi.mock("$lib/storage/backup", () => ({ writeBackup: vi.fn(), chooseBackupFolder: vi.fn() }));
 
+const mended: string[] = [];
 const FOLDER = "C:\\Users\\Eva\\Documents\\Word";
 const at = (name: string) => `${FOLDER}\\${name}`;
 
@@ -41,6 +42,7 @@ describe("each writing's own Word copy", () => {
 
 describe("the automatic backup", () => {
   beforeEach(() => {
+    mended.length = 0;
     vi.useFakeTimers();
     vi.stubGlobal("window", globalThis);
   });
@@ -66,6 +68,7 @@ describe("the automatic backup", () => {
       libraryRoot: () => "",
       say: () => undefined,
       fail: (message) => failures.push(message),
+      mended: (message) => void mended.push(message),
     });
     const stop = backup.start();
     await vi.advanceTimersByTimeAsync(60_000);
@@ -82,6 +85,84 @@ describe("the automatic backup", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(tries).toHaveBeenCalledTimes(3);
     stop();
+  });
+
+  it("one that goes on failing is said once, and again only after one worked, or for another reason (IMP-102)", async () => {
+    const tries = vi.mocked(writeBackup);
+    tries.mockReset();
+    tries.mockRejectedValue(new Error("Choose a folder that exists. Put it inside Google Drive if you want it synced."));
+    let prefs = { backupFolder: "G:\\Moj Drive\\Pensieve", lastBackupAt: "", lastBackupError: "", backupSignatures: {} } as unknown as Prefs;
+    const failures: string[] = [];
+    const said: string[] = [];
+    const backup = new DriveBackup({
+      writing: () => ({ id: "w" }) as Writing,
+      shelf: () => null,
+      prefs: () => prefs,
+      setPrefs: (patch) => {
+        prefs = { ...prefs, ...patch };
+      },
+      switching: () => false,
+      flush: async () => undefined,
+      libraryRoot: () => "",
+      say: (message) => said.push(message),
+      fail: (message) => failures.push(message),
+      mended: (message) => void mended.push(message),
+    });
+    const again = () => backup.run(false).catch(() => undefined);
+    const GONE = "Backup failed. Choose a folder that exists. Put it inside Google Drive if you want it synced.";
+    await again();
+    await again();
+    expect(failures).toEqual([GONE]);
+    // Settings' button always says what became of it.
+    await backup.now();
+    expect(said).toEqual([GONE]);
+    expect(prefs.lastBackupError).not.toBe("");
+    tries.mockRejectedValue(new Error("There isn't enough space on the disk."));
+    await again();
+    expect(failures).toHaveLength(2);
+    expect(mended).toEqual([]);
+    tries.mockResolvedValueOnce({ path: "G:\\Moj Drive\\Pensieve\\pensieve-w.json", signature: "s", projectId: "p" });
+    await again();
+    // What was said is no longer so: a notice that waits for her in another window goes.
+    expect(mended).toEqual(["Backup failed. There isn't enough space on the disk."]);
+    await again();
+    expect(failures).toHaveLength(3);
+  });
+
+  it("another project's failure is said as well, for the same reason, and each until its own backup works (IMP-102)", async () => {
+    const tries = vi.mocked(writeBackup);
+    tries.mockReset();
+    let prefs = { backupFolder: "G:\\Moj Drive\\Pensieve", lastBackupAt: "", lastBackupError: "", backupSignatures: {} } as unknown as Prefs;
+    let open = "ana";
+    const failures: string[] = [];
+    const backup = new DriveBackup({
+      writing: () => ({ id: "w" }) as Writing,
+      shelf: () => ({ projectId: open }) as Shelf,
+      prefs: () => prefs,
+      setPrefs: (patch) => {
+        prefs = { ...prefs, ...patch };
+      },
+      switching: () => false,
+      flush: async () => undefined,
+      libraryRoot: () => "",
+      say: () => undefined,
+      fail: () => failures.push(open),
+      mended: (message) => void mended.push(message),
+    });
+    const fails = async (project: string) => {
+      open = project;
+      tries.mockRejectedValueOnce(new Error("Choose a folder that exists. Put it inside Google Drive if you want it synced."));
+      await backup.run(false).catch(() => undefined);
+    };
+    for (const project of ["ana", "ana", "bor", "ana", "bor"]) await fails(project);
+    expect(failures).toEqual(["ana", "bor"]);
+    // Ana's works again: Bor's words are still in no backup, and she has been told; Ana's next failure is news.
+    open = "ana";
+    tries.mockResolvedValueOnce({ path: "G:\\Moj Drive\\Pensieve\\ana.json", signature: "ana:1:x", projectId: "ana" });
+    await backup.run(false);
+    expect(mended).toEqual([]);
+    for (const project of ["bor", "ana"]) await fails(project);
+    expect(failures).toEqual(["ana", "bor", "ana"]);
   });
 
   it("with the clock set back, past her last backup, backs up at the next minute, then hourly from then (ARCH-27)", async () => {
@@ -102,6 +183,7 @@ describe("the automatic backup", () => {
       libraryRoot: () => "",
       say: () => undefined,
       fail: () => undefined,
+      mended: (message) => void mended.push(message),
     });
     const stop = backup.start();
     await vi.advanceTimersByTimeAsync(60_000);
@@ -137,6 +219,7 @@ describe("the automatic backup", () => {
       libraryRoot: () => "",
       say: () => undefined,
       fail: () => undefined,
+      mended: (message) => void mended.push(message),
     });
     await backup.run(false);
     open = "ana";
@@ -176,6 +259,7 @@ describe("the automatic backup", () => {
       libraryRoot: () => "",
       say: (message) => said.push(message),
       fail: () => undefined,
+      mended: (message) => void mended.push(message),
     });
     const before = backup.run(false);
     const picking = backup.pickFolder();

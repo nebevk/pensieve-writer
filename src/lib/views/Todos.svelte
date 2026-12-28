@@ -12,14 +12,12 @@
     store,
     chapters = [],
     onShowNotes,
-    onSaveError,
   }: {
     projectId: string;
     /** The open project's notes and to-dos, one copy for every view (notes.svelte.ts). */
     store: NotesStore;
     chapters?: Chapter[];
     onShowNotes?: () => void;
-    onSaveError?: (message: string) => void;
   } = $props();
 
   const notes = $derived(store.notes);
@@ -107,7 +105,6 @@
       }
     } catch (error) {
       message = error instanceof Error ? error.message : t("todoUpdateFailed");
-      onSaveError?.(message);
     }
   }
 
@@ -137,7 +134,6 @@
       editing = null;
     } catch (error) {
       message = error instanceof Error ? error.message : t("todoUpdateFailed");
-      onSaveError?.(message);
     }
   }
 
@@ -153,7 +149,6 @@
       editing = null;
     } catch (error) {
       message = error instanceof Error ? error.message : t("todoRemoveFailed");
-      onSaveError?.(message);
     }
   }
 
@@ -174,7 +169,6 @@
       await store.addTask(task, true);
     } catch (error) {
       message = error instanceof Error ? error.message : t("todoAddFailed");
-      onSaveError?.(message);
     }
   }
 </script>
