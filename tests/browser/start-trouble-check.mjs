@@ -70,9 +70,10 @@ check(
 check("no page to write on, whose words would go nowhere", !(await page.run(`!!document.querySelector(".ProseMirror, .home .continue")`)));
 await page.shoot(`${shots}start-trouble.png`);
 await page.click(".gear");
+await page.key("/", "Digit7", 55, 2 | 8);
 await page.key("N", "KeyN", 78, 2 | 8);
 await sleep(400);
-check("Settings and Quick idea stay shut, with no project to belong to", !(await page.run(`!!document.querySelector(".window")`)));
+check("Settings, the shortcuts and Quick idea stay shut, with no project to belong to", !(await page.run(`!!document.querySelector(".window")`)));
 await page.clickText(".start-trouble button", "Poskusi znova");
 await sleep(600);
 check("Try again while it still won't open says so again", !!(await trouble()));

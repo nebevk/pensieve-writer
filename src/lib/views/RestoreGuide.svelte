@@ -23,7 +23,7 @@
   const offer = $derived(restores.offer());
   const summary = $derived(restores.summary());
   const extras = $derived((summary?.notes ?? 0) + (summary?.tasks ?? 0));
-  // Each step comes into view as it opens: Bring one back, under Kept copies, opens it from further down.
+  // Each step comes into view as it opens: Bring one back, under Copies of deleted writings, opens it from further down.
   let box = $state<HTMLElement | undefined>(undefined);
   $effect(() => {
     if (restores.step !== "closed") box?.scrollIntoView({ block: "nearest" });

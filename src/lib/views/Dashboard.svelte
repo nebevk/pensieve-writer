@@ -70,7 +70,7 @@
     onStartProject: () => void;
     onOpenBook: (path: string) => void;
     onOpenTodos: () => void;
-    /** Opens Settings at the ambience. */
+    /** Opens Settings where the sounds are. */
     onAmbience: () => void;
     /** The project's to-dos, the store's (notes.svelte.ts), and a to-do ticked on to its next state. */
     tasks?: Task[];

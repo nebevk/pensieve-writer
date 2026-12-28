@@ -1,7 +1,7 @@
 // Checks smooth typing (owner, 8 October), with Windows animations off as on the owner's PC: a caret that
 // sits where the page's own would and glides after it, steady while typing and blinking after; new letters
-// that ink in and are plain text again a moment later; the switch in Settings and Gentle mode turning it
-// off; and a key no slower with it, on an 11,000-word chapter, the processor slowed four times.
+// that ink in and are plain text again a moment later; the switch in Settings turning it off,
+// and Gentle mode leaving it on; and a key no slower with it, on an 11,000-word chapter, the processor slowed four times.
 // Usage: node smooth-check.mjs
 import { connect, sleep } from "./cdp.mjs";
 
@@ -87,10 +87,10 @@ await page.run(`document.querySelector(".gear")?.focus(), true`);
 await sleep(300);
 check("with the keyboard elsewhere, the caret goes", !(await page.run(CARET))?.shown);
 
-// Settings → Appearance turns it off.
+// Settings → Writing & sound turns it off.
 await page.click(".gear");
 await sleep(600);
-await page.clickText(".window nav button, .window [role=tab]", "Videz");
+await page.clickText(".window nav button, .window [role=tab]", "Pisanje in zvok");
 await sleep(300);
 const toggle = await page.run(`[...document.querySelectorAll(".window .row")].find((row) => row.textContent.includes("Mehko pisanje"))?.querySelector(".toggle")`);
 await page.run(`[...document.querySelectorAll(".window .row")].find((row) => row.textContent.includes("Mehko pisanje"))?.querySelector(".toggle")?.click(), true`);
@@ -101,7 +101,7 @@ await page.run(toEnd);
 await press("d");
 await sleep(300);
 const off = await page.run(`({ caret: document.querySelector(".paper .ink-caret.shown") !== null, inked: [...document.querySelectorAll(".paper .ink-veil")].filter((veil) => veil.getAnimations().some((a) => a.playState === "running")).length, native: getComputedStyle(document.querySelector(".paper .ProseMirror")).caretColor })`);
-check("Settings → Appearance turns it off: the page's own caret, plain letters", !off.caret && off.inked === 0 && off.native !== "rgba(0, 0, 0, 0)", JSON.stringify(off));
+check("Settings → Writing & sound turns it off: the page's own caret, plain letters", !off.caret && off.inked === 0 && off.native !== "rgba(0, 0, 0, 0)", JSON.stringify(off));
 
 // Gentle mode leaves it alone (owner, 9 October: with Gentle mode on, he saw nothing).
 await start({ uiLanguage: "sl", gentle: true });

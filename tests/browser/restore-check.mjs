@@ -52,7 +52,7 @@ const save = async () => {
   return until(`/^Saved/.test(document.querySelector(".titlebar .save")?.textContent.trim() ?? "")`);
 };
 const answer = (...paths) => page.run(`(window.__PV_HARNESS__.dialogAnswers = ${JSON.stringify(paths)}, true)`);
-// A button by its whole label: Settings has "Choose folder…" for the Word copy above the backup's "Choose folder".
+// A button by its whole label, the first there: the backup's "Choose folder…" is above the Word copy's.
 const press = (selector, label) =>
   page.run(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((item) => item.textContent.trim() === ${JSON.stringify(label)}); el?.click(); return !!el; })()`);
 const openSettingsAt = async (section) => {
@@ -151,11 +151,11 @@ await save();
 // A Drive backup, the book written over again, and put back from the backup.
 await openSettingsAt("Backup & export");
 await answer(BACKUPS);
-await press(".window button", "Choose folder");
+await press(".window button", "Choose folder…");
 await until(`[...document.querySelectorAll(".window .path")].some((el) => el.textContent.includes("Google Drive"))`);
 // What Pensieve's backups take in the folder (SV-15), under it; each project's when there are several.
 const usage = () => page.run(`[...document.querySelectorAll(".window .usage-total, .window .usage li")].map((el) => el.textContent.trim())`);
-check("a folder without backups says so", await until(`document.querySelector(".window .usage-total")?.textContent.trim() === "No backups in this folder yet"`), JSON.stringify(await usage()));
+check("a folder without backups says so", await until(`document.querySelector(".window .usage-total")?.textContent.trim() === "No backups in this folder yet."`), JSON.stringify(await usage()));
 await press(".window button", "Back up now");
 await until(`(window.__PV_HARNESS__.backups ?? []).length === 1`);
 const backupPath = await page.run(`window.__PV_HARNESS__.backups[0]`);

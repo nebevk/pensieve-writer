@@ -14,7 +14,7 @@ export type PersonalWordsHost = {
 };
 
 /**
- * Her own words for the spell checker (Settings → Language): kept in the open project, so they go with it, and
+ * Her own words for the spell checker (Settings → This writing): kept in the open project, so they go with it, and
  * taught to Windows' spell checker, which marks them no more.
  */
 export class PersonalWords {

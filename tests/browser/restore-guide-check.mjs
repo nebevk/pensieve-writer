@@ -1,5 +1,5 @@
 // The restore guide in Settings → Backup & export (owner, 14 December): it asks what she wants back and takes her
-// to where it is kept. A deleted writing: the library with Deleted open, or, with none there, Kept copies named.
+// to where it is kept. A deleted writing: the library with Deleted open, or, with none there, the copies of deleted writings named.
 // A chapter as it was: Earlier versions. A backup: the project's backups, or why there are none. In English.
 // Usage: node restore-guide-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
@@ -48,7 +48,7 @@ await sleep(800);
 // Nothing in Deleted: the guide says where a writing deleted for good is instead, and offers no button.
 check("Settings' Backup & export has the guide's first question", await openGuide());
 const nothing = await choiceText(0);
-check("with nothing in Deleted, it says so and names Kept copies", /Nothing is in Deleted now\./.test(nothing) && /Kept copies/.test(nothing) && !nothing.includes("Open Deleted"), nothing);
+check("with nothing in Deleted, it says so and names the copies of deleted writings", /Nothing is in Deleted now\./.test(nothing) && /Copies of deleted writings/.test(nothing) && !nothing.includes("Open Deleted"), nothing);
 
 // No backup folder yet: the list says why it is empty, and Back returns to the question.
 await press(".window .guide button", "Show the backups");
@@ -108,7 +108,7 @@ await until(`!!document.querySelector(".window")`);
 await page.clickText(".window nav button, .window [role=tab]", "Backup & export");
 await sleep(300);
 await page.run(`(window.__PV_HARNESS__.dialogAnswers = ["C:\\\\Users\\\\Eva\\\\Google Drive\\\\Pensieve"], true)`);
-await press(".window button", "Choose folder");
+await press(".window button", "Choose folder…");
 await until(`[...document.querySelectorAll(".window .path")].some((el) => el.textContent.includes("Google Drive"))`);
 await press(".window button", "Back up now");
 await until(`(window.__PV_HARNESS__.backups ?? []).length === 1`);

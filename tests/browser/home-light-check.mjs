@@ -46,10 +46,13 @@ check("a saved daily goal is kept for the Goals list", stored.dailyGoal === 500,
 // Settings no longer offer a daily goal.
 await page.click(".gear");
 await until(`!!document.querySelector(".window")`);
-await page.clickText(".window nav button, .window [role=tab]", "Writing");
-await sleep(400);
-const writing = await page.run(`document.querySelector(".window")?.innerText ?? ""`);
-check("Settings have no daily goal", !/daily/i.test(writing) && /Book target|target/i.test(writing), writing.replace(/\s+/g, " ").slice(0, 90));
+let goals = "";
+for (const section of ["Writing & sound", "This writing"]) {
+  await page.clickText(".window nav button", section);
+  await sleep(400);
+  goals += `${await page.run(`document.querySelector(".window .pane")?.innerText ?? ""`)} `;
+}
+check("Settings have no daily goal, only the writing's", !/daily/i.test(goals) && /Word goal/i.test(goals), goals.replace(/\s+/g, " ").slice(0, 90));
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
 

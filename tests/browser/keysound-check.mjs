@@ -1,5 +1,5 @@
 // Checks keystroke sounds (owner, 8 October), from the recordings the owner chose: off to start with;
-// Settings → Ambience offers a typewriter, a mechanical keyboard and a soft one, with their own volume.
+// Settings → Writing & sound offers a typewriter, a mechanical keyboard and a soft one, with their own volume.
 // On the typewriter, keys strike, space thumps, Backspace has its own sound and Enter returns the
 // carriage with its bell; on a keyboard each key has its own sound (č, š and ž too, where they sit on a
 // Slovenian keyboard). Shortcuts and arrows stay quiet, and typing is no slower with them on, the
@@ -55,17 +55,20 @@ await press("b", "KeyB", 66);
 await sleep(300);
 check("keys are quiet to start with", (await plays()).length === 0, JSON.stringify(await plays()));
 
-// Settings → Ambience: the three sounds; the typewriter.
+// Settings → Writing & sound: the three sounds; the typewriter, whose volume shows only once it is on.
 await page.click(".gear");
 await until(`!!document.querySelector(".window")`);
-await page.clickText(".window nav button, .window [role=tab]", "Vzdušje");
+await page.clickText(".window nav button, .window [role=tab]", "Pisanje in zvok");
 await sleep(300);
-const choices = await page.run(`[...document.querySelectorAll(".window .segment button")].map((b) => b.textContent.trim())`);
-check("Settings → Ambience offers off, a typewriter, a mechanical and a soft keyboard", JSON.stringify(choices.slice(-4)) === JSON.stringify(["Izklopljeno", "Pisalni stroj", "Mehanska tipkovnica", "Mehka tipkovnica"]), JSON.stringify(choices));
-await page.clickText(".window .segment button", "Pisalni stroj");
+const KEYS = `document.querySelector('.window select[aria-label="Zvok tipkanja"]')`;
+const LOUD = `document.querySelector('.window input[aria-label="Glasnost tipk"]')`;
+const choices = await page.run(`[...${KEYS}.options].map((option) => option.textContent.trim())`);
+check("Settings → Writing & sound offers off, a typewriter, a mechanical and a soft keyboard", JSON.stringify(choices) === JSON.stringify(["Izklopljeno", "Pisalni stroj", "Mehanska tipkovnica", "Mehka tipkovnica"]), JSON.stringify(choices));
+check("with no volume while they are off", await page.run(`!${LOUD}`));
+await page.run(`(() => { const keys = ${KEYS}; keys.value = "typewriter"; keys.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
 await sleep(300);
-const volume = await page.run(`[...document.querySelectorAll(".window .slider")].map((s) => s.textContent.trim().replace(/\\s+/g, " ")).find((text) => text.startsWith("Glasnost tipk")) ?? ""`);
-check("with its own volume, 50 to start with", volume === "Glasnost tipk 50", volume);
+const volume = await page.run(`${LOUD} ? ${LOUD}.value + " " + ${LOUD}.closest("label").textContent.trim() : ""`);
+check("on, with its own volume, 50 to start with", volume === "0.5 50", volume);
 await page.key("Escape", "Escape", 27);
 await sleep(1200);
 

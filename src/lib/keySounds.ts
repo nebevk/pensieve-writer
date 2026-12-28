@@ -1,7 +1,7 @@
 /**
  * Keys that sound as they are typed on the page (owner, 8 October): a typewriter, a mechanical keyboard
  * or a soft one, from recordings the owner chose (static/keys/CREDITS.txt); off to start with (Settings →
- * Ambience). Each style is one small file of its keys back to back, with clips.json saying where each
+ * Writing & sound). Each style is one small file of its keys back to back, with clips.json saying where each
  * key's sound is, so every key on a keyboard sounds like itself. It is loaded once, as soon as a sound is
  * chosen; after that a key only starts a slice of it, a few microseconds of work, so typing never waits.
  */

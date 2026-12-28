@@ -203,19 +203,20 @@ describe("the library's folders and projects on disk (IMP-28)", () => {
     picked = "C:\\Users\\Eva\\Documents\\Pisanje";
     answer = () => false;
     await disk.chooseFolder();
-    expect(said).toEqual(["library folder C:\\Users\\Eva\\Documents\\Pisanje", "refresh", "say: New projects now go in C:\\Users\\Eva\\Documents\\Pisanje."]);
+    expect(said).toEqual(["library folder C:\\Users\\Eva\\Documents\\Pisanje", "refresh", "say: New projects now go in C:\\Users\\Eva\\Documents\\Pisanje. The ones you have stay where they are."]);
   });
 
   it("moves a project kept elsewhere into a folder of its own in the library, and opens it there", async () => {
     session.path = "C:\\Users\\Eva\\Desktop\\Brod\\pensieve.db";
     answer = (command, args) => (command === "create_library_folder" ? `${args.parent}\\${args.name}` : null);
     await disk.moveOpenProjectIn();
+    const MOVED_IN = `The project is now in the library: ${LIBRARY}\\Brod na reki\\pensieve.db. The old file stays where it was; Pensieve no longer uses it.`;
     expect(calls).toEqual([`create_library_folder ${JSON.stringify({ parent: LIBRARY, name: "Brod na reki" })}`, `copy the open file into ${LIBRARY}\\Brod na reki`]);
     expect(said).toEqual([
       `named by ${LIBRARY}\\Brod na reki\\pensieve.db`,
       "moved in from C:\\Users\\Eva\\Desktop\\Brod\\pensieve.db",
-      `say: Project file moved to ${LIBRARY}\\Brod na reki\\pensieve.db`,
-      `notice: Project file moved to ${LIBRARY}\\Brod na reki\\pensieve.db`,
+      `say: ${MOVED_IN}`,
+      `notice: ${MOVED_IN}`,
       "refresh",
     ]);
     // One in the library already stays where it is.

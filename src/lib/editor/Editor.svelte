@@ -69,10 +69,10 @@
     sheet?: SheetGeometry | null;
     /** How many sheets the text fills, whenever that changes. */
     onSheets?: (count: number) => void;
-    /** Keys that sound as she types (Settings → Sound), and how loud. */
+    /** Keys that sound as she types (Settings → Writing & sound), and how loud. */
     keySounds?: KeySoundStyle;
     keyVolume?: number;
-    /** The caret glides and new letters ink in (Settings → Appearance). */
+    /** The caret glides and new letters ink in (Settings → Writing & sound). */
     smoothTyping?: boolean;
     /** Words said again close by, and very long sentences, marked (the toolbar's Repetitions). */
     repetitions?: boolean;

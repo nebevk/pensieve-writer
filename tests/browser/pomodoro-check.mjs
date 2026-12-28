@@ -42,10 +42,10 @@ check("it has the pomodoro, resting, before Zen", (await face()) === "Pomodoro" 
 // Lengths from Settings: 50 minutes of writing, 10 of break.
 await page.click(".gear");
 await page.run(`new Promise((resolve) => setTimeout(resolve, 600))`);
-await page.clickText(".window nav button, .window [role=tab]", "Pisanje in cilji");
+await page.clickText(".window nav button, .window [role=tab]", "Pisanje in zvok");
 await sleep(300);
 const sliders = await page.run(`[...document.querySelectorAll(".window .slider")].filter((s) => /Pisanje|Odmor/.test(s.textContent)).map((s) => s.textContent.trim().replace(/\\s+/g, " "))`);
-check("Settings → Writing & goals has the pomodoro's two lengths, 25 and 5 to start with", JSON.stringify(sliders) === JSON.stringify(["Pisanje 25 min", "Odmor 5 min"]), JSON.stringify(sliders));
+check("Settings → Writing & sound has the pomodoro's two lengths, 25 and 5 to start with", JSON.stringify(sliders) === JSON.stringify(["Pisanje 25 min", "Odmor 5 min"]), JSON.stringify(sliders));
 await page.run(`(() => {
   const set = (label, value) => { const input = [...document.querySelectorAll(".window .slider")].find((s) => s.textContent.includes(label)).querySelector("input"); input.value = String(value); input.dispatchEvent(new Event("input", { bubbles: true })); };
   set("Pisanje", 50); set("Odmor", 10); return true;

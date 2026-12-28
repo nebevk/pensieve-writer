@@ -5,7 +5,7 @@ import { ReplaceStep } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 
 /**
- * Smooth typing (owner, 8 October; Settings → Appearance): the caret glides to where the next letter
+ * Smooth typing (owner, 8 October; Settings → Writing & sound): the caret glides to where the next letter
  * goes and blinks only once she pauses, and each letter typed inks in, as Word's own smooth typing does.
  * Both are drawn over the page and never touch the text: a letter is on the page at once, a thin veil
  * of paper over it fades away (an animation the browser runs by itself), and the caret is moved once a

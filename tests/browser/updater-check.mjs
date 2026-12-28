@@ -47,7 +47,7 @@ check("and the window bar offers nothing", !(await page.run(`!!document.querySel
 await page.run(`localStorage.setItem("pv-update", "0.2.0"), true`);
 await page.clickText(".window button", "Check for updates");
 await until(`!!document.querySelector(".titlebar .update")`);
-check("a newer version shows in Settings, with Update now", (await settingsText()).includes("Version 0.2.0 is ready.") && (await settingsText()).includes("Update now"));
+check("a newer version shows in Settings, with Update now", (await settingsText()).includes("Version 0.2.0 is available.") && (await settingsText()).includes("Update now"));
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
 const pill = await page.run(`document.querySelector(".titlebar .update")?.textContent.trim() ?? ""`);

@@ -159,7 +159,7 @@ const others = await page.run(`[...document.querySelectorAll(".window nav button
 for (const name of others) {
   await page.clickText(".window nav button", name);
   await sleep(300);
-  await inside(`Settings → ${name}`, 8);
+  await inside(`Settings → ${name}`, 7);
 }
 await page.key("Escape", "Escape", 27);
 check("Esc closes Settings and gives the keyboard back to its button", (await until(`!document.querySelector(".window")`, 20)) && (await page.run(`document.activeElement?.classList.contains("gear")`)));

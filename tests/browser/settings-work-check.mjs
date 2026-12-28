@@ -54,8 +54,8 @@ await section("Backup & export");
 
 // Exports, each where she chose: the words just typed are in it, saved first.
 await answer(`${OUT}\\Knjiga.docx`);
-await press("Export Word…");
-check("Export Word… writes a Word file where she chose, and says so", (await until(`${STATUS}.startsWith("Saved")`)) && (await fileStart(`${OUT}\\Knjiga.docx`)) === "PK", await page.run(STATUS));
+await press("Word…");
+check("Word… writes a Word file where she chose, and says so", (await until(`${STATUS}.startsWith("Saved")`)) && (await fileStart(`${OUT}\\Knjiga.docx`)) === "PK", await page.run(STATUS));
 await answer(`${OUT}\\Knjiga.md`);
 await press("Markdown…");
 await until(`${STATUS}.includes("Knjiga.md")`);
@@ -79,8 +79,16 @@ check(
   await page.run(STATUS),
 );
 
-// The personal dictionary: a word of hers, kept in the project, then taken out.
-await section("Language");
+// The personal dictionary: in the writing's language until she picks another.
+await section("This writing");
+const TONGUE = `document.querySelector(".window form.actions select").value`;
+check("a word goes into the writing's language", (await page.run(TONGUE)) === "en", await page.run(TONGUE));
+await page.clickText(".window .segment button", "Slovenian");
+check("and into the other once the writing's is changed", await until(`${TONGUE} === "sl"`, 20), await page.run(TONGUE));
+await page.clickText(".window .segment button", "English");
+await until(`${TONGUE} === "en"`, 20);
+
+// A word of hers, kept in the project, then taken out.
 await page.run(`(() => {
   const form = document.querySelector(".window form.actions");
   const select = form.querySelector("select");
@@ -122,7 +130,7 @@ await page.key("Enter", "Enter", 13);
 await until(`${PROJECT} === "Drugi projekt"`);
 await page.click(".gear");
 await until(`!!document.querySelector(".window nav")`);
-await section("Language");
+await section("This writing");
 check("another project lists its own words, not hers from the first", await until(`${listed}.length === 0`, 30), JSON.stringify(await page.run(listed)));
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
@@ -132,7 +140,7 @@ await page.clickText(".home button.card.project", "My first project");
 await until(`${PROJECT} === "Untitled"`);
 await page.click(".gear");
 await until(`!!document.querySelector(".window nav")`);
-await section("Language");
+await section("This writing");
 check("and back in hers, her word is listed again", await until(`JSON.stringify(${listed}) === JSON.stringify(["Žerjavček:SL"])`, 30), JSON.stringify(await page.run(listed)));
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));

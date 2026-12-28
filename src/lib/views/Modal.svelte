@@ -27,7 +27,7 @@
   // A click that started inside (selecting words, say) and ended on the dimmed page doesn't close it.
   let downOnScrim = false;
 
-  const FOCUSABLE = "button, input, select, textarea, [contenteditable='true']";
+  const FOCUSABLE = "button, input, select, textarea, [contenteditable='true'], [tabindex='0']";
 
   onMount(() => {
     // The keyboard goes to the field marked autofocus (Svelte's own only takes it from nobody), or the

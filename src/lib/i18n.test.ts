@@ -36,12 +36,12 @@ describe("interface language", () => {
       "111 besed",
     ]);
     expect(pluralize("sl", "chapters", 0)).toBe("0 poglavij");
-    // After "ima" (has): "Ima 20.001 besedo", "20.002 besedi", "21.103 besede", "20.011 besed".
-    expect([20001, 20002, 21103, 20011].map((n) => translate("sl", "joinLong", { words: pluralize("sl", "hasWords", n) }).split(":")[0])).toEqual([
-      "Ima 20.001 besedo",
-      "Ima 20.002 besedi",
-      "Ima 21.103 besede",
-      "Ima 20.011 besed",
+    // After "ima" (has): "ima 20.001 besedo", "20.002 besedi", "21.103 besede", "20.011 besed".
+    expect([20001, 20002, 21103, 20011].map((n) => translate("sl", "joinLong", { words: pluralize("sl", "hasWords", n) }).split(",")[0])).toEqual([
+      "Besedilo ima 20.001 besedo",
+      "Besedilo ima 20.002 besedi",
+      "Besedilo ima 21.103 besede",
+      "Besedilo ima 20.011 besed",
     ]);
     expect(pluralize("en", "words", 1)).toBe("1 word");
     expect(pluralize("en", "words", 1240)).toBe("1,240 words");

@@ -55,6 +55,7 @@
   import type { NoteTarget } from "$lib/editor/noteLinks";
   import type { CommentInfo } from "$lib/editor/comments";
   import type { ProjectRequest } from "$lib/views/NewProjectWindow.svelte";
+  import type { SettingsSection } from "$lib/views/Settings.svelte";
   import type { SearchHit, SearchSource } from "$lib/views/searchAll";
   import { otherCards, type IdeaCard } from "$lib/views/ideas";
   import { everyProject, readEach } from "$lib/views/everyProject";
@@ -157,7 +158,7 @@
   // The panel's search through the notes, and whether its to-dos are the chapter's or the project's.
   let noteQuery = $state("");
   let todoScope = $state<"chapter" | "all">("chapter");
-  let settingsSection = $state<"Appearance" | "Ambience" | "Shortcuts" | "General" | "Writing & goals">("Appearance");
+  let settingsSection = $state<SettingsSection>("look");
   let settingsReturn: HTMLElement | null = null;
   // A one-shot request to the Notes view: the note to open.
   let noteOpenRequest = $state<(NoteTarget & { at: number }) | null>(null);
@@ -605,7 +606,9 @@
     }
     if ((event.ctrlKey || event.metaKey) && event.key === "/") {
       event.preventDefault();
-      settingsSection = "Shortcuts";
+      // With no project open there is nothing to show, now or once one opens (as at the gear below).
+      if (!writing) return;
+      settingsSection = "shortcuts";
       settingsReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       settingsOpen = true;
       return;
@@ -636,7 +639,7 @@
   function notice(message: string) {
     writeNotice = message;
     window.clearTimeout(noticeTimer);
-    noticeTimer = window.setTimeout(() => (writeNotice = ""), 3500);
+    noticeTimer = window.setTimeout(() => (writeNotice = ""), Math.max(3500, message.length * 70));
   }
 
   /** Something the library says (a folder that stays where it is, say) where she is: above the page, or on Home. */
@@ -2368,7 +2371,7 @@
     onSettings={() => {
       // Its settings are the open project's too: with none open, there is nothing to show.
       if (!writing) return;
-      settingsSection = "Appearance";
+      settingsSection = "look";
       settingsReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       settingsOpen = true;
     }}
@@ -2399,7 +2402,7 @@
     appearance={resolvedTheme(prefs.theme, new Date(clock))}
     onSettings={() => {
       if (zen) void setZen(false);
-      settingsSection = "Appearance";
+      settingsSection = "look";
       settingsReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       settingsOpen = true;
     }}
@@ -2760,7 +2763,7 @@
           }}
           onOpenTodos={() => (view = "todos")}
           onAmbience={() => {
-            settingsSection = "Ambience";
+            settingsSection = "writing";
             settingsReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             settingsOpen = true;
           }}
@@ -2893,7 +2896,8 @@
       onCheckUpdate={() => void updates.check(true)}
       onInstallUpdate={() => void updates.install()}
       {prefs}
-      {backupMessage}
+      message={backupMessage}
+      onMessageSeen={() => (backupMessage = "")}
       onChange={(patch) => (prefs = { ...prefs, ...patch })}
       onChooseFolder={() => void driveBackup.pickFolder()}
       onBackup={() => void driveBackup.now()}

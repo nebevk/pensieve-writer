@@ -154,7 +154,7 @@ await clearPage();
 // Off in Settings.
 await page.click(".gear");
 await until(`!!document.querySelector(".window nav")`);
-await page.clickText(".window nav button", "Videz");
+await page.clickText(".window nav button", "Pisanje in zvok");
 await sleep(300);
 const toggle = '.window [role=switch][aria-label="Tipografski narekovaji in pomišljaji"]';
 check("Settings has its switch, on to start with", (await page.run(`document.querySelector(${JSON.stringify(toggle)})?.getAttribute("aria-checked")`)) === "true");

@@ -122,7 +122,7 @@ check("a to-do is added beside the page", await until(`document.body.innerText.i
 await openSettings("General");
 await page.clickText(".window button", "Reset example books");
 // It asks first (owner, 14 December), and only the answer resets them.
-check("resetting asks first", await until(`(document.querySelector(".window .offer")?.innerText ?? "").includes("Anything you wrote in it goes")`, 20));
+check("resetting asks first", await until(`(document.querySelector(".window .offer")?.innerText ?? "").includes("The writings there now go to Deleted")`, 20));
 const lantern = String.raw`sqlite:C:\Users\Eva\Documents\Pensieve\Examples\The Lantern series\pensieve.db`;
 const deletedIn = () => page.run(`(() => { const db = window.__PV_HARNESS__.books.get(${JSON.stringify(lantern)}); return db ? db.exec("SELECT COUNT(*) FROM projects WHERE deleted_at <> ''")[0].values[0][0] : -1; })()`);
 await sleep(500);

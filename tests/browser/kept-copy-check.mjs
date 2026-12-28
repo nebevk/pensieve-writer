@@ -106,7 +106,10 @@ await until(`(document.querySelector(".window")?.innerText ?? "").includes("1 ke
 await page.clickText(".window button", "Remove them…");
 check("removing them asks first", await until(`(document.querySelector(".window")?.innerText ?? "").includes("Remove 1 kept copy? It can't be brought back after that.")`, 20));
 await page.clickText(".window .offer button", "Remove");
-check("then they are gone", await until(`(document.querySelector(".window")?.innerText ?? "").includes("None yet") && ${KEPT}.length === 0`, 40));
+check("then they are gone", await until(`(document.querySelector(".window")?.innerText ?? "").includes("none yet") && ${KEPT}.length === 0`, 40));
+// Rescue copies aren't counted there, and Bring one back is the way to them by hand (ARCH-1), so it always stays.
+const left = await page.run(`[...document.querySelectorAll(".window button")].map((button) => button.textContent.trim()).filter((label) => /Bring one back|Remove them/.test(label))`);
+check("with none, there is nothing to remove, but one can still be brought back", JSON.stringify(left) === JSON.stringify(["Bring one back…"]), JSON.stringify(left));
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
 

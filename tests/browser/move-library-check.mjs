@@ -34,11 +34,11 @@ const openOutside = async (file, name) => {
   await until(`(document.querySelector(".titlebar .project")?.textContent ?? "").trim() === ${JSON.stringify(name)}`);
   await sleep(1000);
 };
-/** Settings → Backup & export → Move into the library. */
+/** Settings → General → Move into the library. */
 const moveIntoLibrary = async () => {
   await page.click(".gear");
   await until(`!!document.querySelector(".window")`);
-  await page.clickText(".window nav button", "Backup & export");
+  await page.clickText(".window nav button", "General");
   await until(`[...document.querySelectorAll(".window button")].some((b) => b.textContent.trim() === "Move into the library")`, 20);
   await page.clickText(".window button", "Move into the library");
 };

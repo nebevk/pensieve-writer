@@ -1,6 +1,6 @@
 /**
  * A pomodoro timer in the floating bar (owner, 8 October): writing for a while (25 minutes to start
- * with; Settings → Writing & goals), a soft chime, a break (5 minutes), a chime again, and it rests. It
+ * with; Settings → Writing & sound), a soft chime, a break (5 minutes), a chime again, and it rests. It
  * ticks for a moment as it starts, as a kitchen timer does. One timer for the whole window, so it keeps
  * going across views and Zen, and the time is worked out from the clock, so a busy moment doesn't slow it.
  */

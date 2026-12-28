@@ -201,7 +201,7 @@ The toolbar's Goals button becomes Garden (Vrt), with today's words as now.
 - The Garden button shows a soft dot until she opens the panel, where the new keepsake fades in.
 - A new stage is a slightly bigger moment: the picture changes, with a line ("Vaš vrt zgodb je zdaj
   Drevesce").
-- A little chime, soft and short, like the pomodoro's. It is on to start with; Settings → Ambience can turn
+- A little chime, soft and short, like the pomodoro's. It is on to start with; Settings → Writing & sound can turn
   it off. In Zen it rings when the card does, after Zen.
 - Gentle mode: the card, the dot and the chime, with no fading.
 
@@ -268,4 +268,4 @@ A and B can go together: the mark shows the tree, the count says its stage.
    five backdrops, then the keepsakes.
 2. Then the garden is built: the panel, the counting, the keepsakes' moments, the All keepsakes window, and
    the mark on Home.
-3. The chime is on to start with, with a switch in Settings → Ambience, unless the owner says otherwise.
+3. The chime is on to start with, with a switch in Settings → Writing & sound, unless the owner says otherwise.

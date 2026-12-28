@@ -38,9 +38,9 @@
     ambienceVolume?: number;
     keySounds?: KeySoundStyle;
     keySoundVolume?: number;
-    /** The sound and the keys' sound, as Settings → Ambience sets them. */
+    /** The sound and the keys' sound, as Settings → Writing & sound sets them. */
     onSound: (change: { ambience?: AmbienceName; ambienceVolume?: number; keySounds?: KeySoundStyle; keySoundVolume?: number }) => void;
-    /** A pomodoro's minutes of writing and of break (Settings → Writing & goals). */
+    /** A pomodoro's minutes of writing and of break (Settings → Writing & sound). */
     focusMinutes?: number;
     breakMinutes?: number;
   } = $props();
