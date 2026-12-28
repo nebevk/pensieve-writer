@@ -204,20 +204,20 @@ export class PageFind {
     };
     let total = 0;
     try {
-      const editor = host.editor();
-      const tools = toolsOf(editor);
-      const page = tools && editor && host.editorWriting() === open.id ? { tools, editor } : null;
-      const pageStart = page ? textStart(page.editor.state.doc) : 0;
-      const onPage = page ? page.tools.matches(page.editor.state.doc, query, options).filter((match) => match.from >= pageStart).length : 0;
-      const chapters = open.chapters.map((chapter) => (page && chapter.id === host.editorChapter() ? { count: 0, chapter } : replaced(chapter)));
-      const here = chapters.reduce((sum, item) => sum + item.count, 0) + onPage;
-      if (here > 0) {
+      // The version first, and only when something changes: captured above, the writing has the page's words too.
+      if (open.chapters.some((chapter) => replaced(chapter).count > 0)) {
         await keepSnapshot(open);
         const current = host.writing();
         if (current?.id !== open.id) return;
-        host.setWriting({ ...current, chapters: current.chapters.map((chapter) => chapters.find((item) => item.chapter.id === chapter.id)?.chapter ?? chapter) });
-        if (page && onPage > 0) page.tools.replaceAll(page.editor.view, replacement, pageStart, { query, options });
-        total += here;
+        // In the writing as it is by now: she may have written on, or turned to another chapter, while the version was
+        // kept. The page open now changes in the editor, every other chapter here.
+        const editor = host.editorWriting() === open.id ? host.editor() : null;
+        const tools = toolsOf(editor);
+        const page = tools ? host.editorChapter() : "";
+        const chapters = current.chapters.map((chapter) => (chapter.id === page ? { count: 0, chapter } : replaced(chapter)));
+        host.setWriting({ ...current, chapters: chapters.map((item) => item.chapter) });
+        total += chapters.reduce((sum, item) => sum + item.count, 0);
+        if (tools && editor) total += tools.replaceAll(editor.view, replacement, textStart(editor.state.doc), { query, options });
         await host.save();
       }
       let others = false;

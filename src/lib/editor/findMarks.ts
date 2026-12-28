@@ -227,7 +227,6 @@ export function clearFind(view: EditorView) {
  * the page it has without loading the editor's code before the page opens.
  */
 export type FindTools = {
-  matches: typeof findMatches;
   search: typeof searchPage;
   searchAt: typeof searchPageAt;
   step: typeof stepMatch;
@@ -247,7 +246,6 @@ export const FindMarks = Extension.create<{ onFound: (found: Found) => void }, F
 
   addStorage() {
     return {
-      matches: findMatches,
       search: searchPage,
       searchAt: searchPageAt,
       step: stepMatch,
