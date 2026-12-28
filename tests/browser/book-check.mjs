@@ -25,7 +25,10 @@ await page.harness();
 await page.open(`http://127.0.0.1:${port}/`, 1500);
 await page.run(`window.__PV_HARNESS__?.forget?.(), localStorage.setItem("pensieve-prefs", JSON.stringify({ uiLanguage: "sl" })), true`);
 await page.open(`http://127.0.0.1:${port}/`, 2500);
+// Home and the page can take longer than that when several checks start at once; typed before them, the words go nowhere.
+await until(`!!document.querySelector(".home .continue .go")`);
 await page.mouse(".home .continue .go", "");
+await until(`!!document.querySelector(".paper .ProseMirror p")`);
 await sleep(1500);
 await page.run(`(() => { const pm = document.querySelector(".paper .ProseMirror"); pm.focus(); const s = getSelection(); s.selectAllChildren(pm); s.collapseToEnd(); return true; })()`);
 const PARAGRAPH =
