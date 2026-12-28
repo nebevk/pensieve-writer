@@ -122,7 +122,7 @@ let databasePromise: Promise<Database> | null = null;
 // The open file failed to open: the next try opens it only if it is still there (ARCH-1).
 let reopening = false;
 let writeChain: Promise<unknown> = Promise.resolve();
-/** The open project's id, set once its shelf is read: notes and to-dos for any other project are refused. */
+/** The open project's id, set as its file opens (openShelf for a new one): notes and to-dos for any other are refused. */
 let openProjectId = "";
 /** The writings saved since the open file was opened: the first save of each keeps what it found (keepWrittenOver). */
 const savedSinceOpen = new Set<string>();
@@ -191,6 +191,9 @@ async function openDatabase(mustExist = false): Promise<Database> {
           : t("errSchemaVersion", { version: String(version), expected: String(SCHEMA_VERSION) }),
       );
     }
+    // Whose file it is, as soon as it is open: after a switch that failed while this one couldn't be opened again, the
+    // next save opens it, and its notes and to-dos must be taken again as well.
+    openProjectId = (await readShelfRow(db))?.project_id ?? "";
     return db;
   } catch (error) {
     // A file that opened but couldn't be made ready is let go, so nothing holds its folder.

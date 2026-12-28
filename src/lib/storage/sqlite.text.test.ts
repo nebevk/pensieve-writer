@@ -644,6 +644,42 @@ describe("switching and moving projects", () => {
     expect(standIn.rows(second, "SELECT COUNT(*) FROM notes")).toEqual([[0]]);
   });
 
+  it("a switch that fails, her own file out of reach too, leaves her notes saving there once it is back", async () => {
+    const second = await openNew("Druga hiša");
+    const other = openProject();
+    const { path, writing } = await openNew("Mlin");
+    const projectId = openProject();
+    const at = (time: string) => `2026-12-28T${time}:00.000Z`;
+    await withProjectDb(projectId, (db) => writeNoteWith(db, note("Ana", "Hči mlinarja.", at("10:00"))));
+    await keepSnapshot(writing);
+    const [kept] = (await sqliteStorage.listSnapshots(writing.id)).filter((item) => item.kind === "manual");
+    // The disk is away: the project she clicked won't open, nor hers again, which the page goes back to (session.svelte.ts).
+    const away = vi.spyOn(standIn.plugin, "load").mockRejectedValue(new Error("unable to open database file"));
+    await expect(switchProjectFile(second.path)).rejects.toThrow("unable to open");
+    await expect(switchProjectFile(path)).rejects.toThrow("unable to open");
+    away.mockRestore();
+
+    // It is back: the next save opens her file, and her notes go into it again.
+    await sqliteStorage.save(withText(writing, "Spet tu, čšž."));
+    expect(openProject()).toBe(projectId);
+    await withProjectDb(projectId, (db) => writeNoteWith(db, { ...note("Ana", "Hči mlinarja iz Loga.", at("10:05")), projectId }));
+    expect(standIn.rows(path, "SELECT plain_text FROM notes")).toEqual([["Hči mlinarja iz Loga."]]);
+    // So do the notes an earlier version brings back, which were left out without a word.
+    await withDb((db) => db.execute("DELETE FROM notes"));
+    await sqliteStorage.restore(kept.id);
+    expect(standIn.rows(path, "SELECT plain_text FROM notes")).toEqual([["Hči mlinarja."]]);
+
+    // One of the project she clicked is refused here still, and one of hers there.
+    const foreign = async (id: string) => {
+      const write = withProjectDb(id, (db) => writeNoteWith(db, { ...note("Tuja", "Od drugod.", at("10:10")), projectId: id }));
+      await expect(write).rejects.toThrow(translate("en", "errOtherProject"));
+    };
+    await foreign(other);
+    await switchProjectFile(second.path);
+    await foreign(projectId);
+    expect(standIn.rows(second.path, "SELECT COUNT(*) FROM notes")).toEqual([[0]]);
+  });
+
   it("a move that fails, or a moved file that won't open, leaves her saving where she was", async () => {
     const { path, writing } = await openNew("Selitev");
     const moved = `${LIBRARY}\\Preimenovana\\pensieve.db`;

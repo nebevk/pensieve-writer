@@ -1,9 +1,11 @@
 // A note whose save fails says so where the page's own save does (ARCH-1): she types in a note open beside the
 // page while only the notes can't be written, and the window bar says Not saved and why, even once the page
 // itself is saved, and Home does too; a rescue copy keeps the note's words. Once notes can be written again,
-// the note is saved by itself, without another key, and the window bar and Home say nothing more.
+// the note is saved by itself, without another key, and the window bar and Home say nothing more. Another project
+// clicked while no file can be reached doesn't open, and her notes go on saving in the one she stays in.
 // Usage: node note-save-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
+import { clickFound } from "./tree-unfold.mjs";
 
 const port = Number(process.argv[2] ?? 4176);
 const page = await connect({ width: 1500, height: 900 });
@@ -78,6 +80,37 @@ check("and Home says nothing more", await until(`${HOME} === ""`), await page.ru
 check("the rescue copy goes, as the project has it all", await until(`${RESCUED}.length === 0`, 60), JSON.stringify(await page.run(`${RESCUED}.length`)));
 await page.clickText(".home button", "Continue writing");
 check("the window bar says Saved again", await until(`${BAR}.trim() === "Saved"`), await page.run(BAR));
+
+// A second project, then hers again; no file can be reached as she clicks the second one, and then they all can.
+const PROJECT = `(document.querySelector(".titlebar .project")?.textContent ?? "").trim()`;
+const row = (name) => `[...document.querySelectorAll(".library button.tree-row.project")].find((el) => el.querySelector(".name")?.textContent.trim() === ${JSON.stringify(name)})`;
+await page.clickText(".sidebar-head [role=tab]", "Library");
+await page.click(".sidebar-head .add");
+await until(`!!document.querySelector(".tree-menu")`);
+await page.run(`([...document.querySelectorAll(".tree-menu button")].find((el) => el.querySelector(".label")?.textContent.trim() === "New project")?.click(), true)`);
+await until(`!!document.activeElement?.matches(".window .field input")`);
+await page.type("Druga hiša");
+await page.key("Enter", "Enter", 13);
+await until(`${PROJECT} === "Druga hiša" && !!document.querySelector(".paper .ProseMirror")`);
+await sleep(800);
+await clickFound(page, row("My first project"));
+await until(`${PROJECT} === "My first project" && !!document.querySelector(".paper .ProseMirror")`);
+await sleep(2600);
+await page.run(`(window.__PV_HARNESS__.failSaves = true, window.__PV_HARNESS__.failOpen = "pensieve.db", true)`);
+await clickFound(page, row("Druga hiša"));
+check("a project that can't be reached doesn't open, and she is told", await until(`(document.querySelector(".notice")?.textContent ?? "").includes(${JSON.stringify(UNREACHABLE)})`), await page.run(`document.querySelector(".notice")?.textContent.trim() ?? ""`));
+await page.run(`(window.__PV_HARNESS__.failSaves = false, window.__PV_HARNESS__.failOpen = "", true)`);
+await until(`${PROJECT} === "My first project" && !!document.querySelector(".paper .ProseMirror")`);
+const beside = `document.querySelector("aside.pane .ProseMirror")`;
+if (!(await page.run(`!!document.querySelector("aside.panel, aside.pane")`))) await page.click('.ribbon button[title="Notes panel"]');
+await until(`!!document.querySelector("aside.panel .row, aside.pane .ProseMirror")`);
+if (!(await page.run(`!!${beside}`))) await page.run(`([...document.querySelectorAll("aside.panel .row")].find((el) => el.textContent.includes("Ana"))?.click(), true)`);
+await until(`!!${beside}`);
+await toEnd("aside.pane .ProseMirror");
+await page.type(" Doma je iz Loga.");
+check("and what she writes in a note after goes into her project", await until(`JSON.stringify(${DB}.exec("SELECT plain_text FROM notes WHERE id = 'ana'")[0]?.values ?? []).includes("Doma je iz Loga.")`, 40), JSON.stringify(await query("SELECT plain_text FROM notes WHERE id = 'ana'")));
+await sleep(600);
+check("with no rescue copy needed", (await page.run(`${RESCUED}.length`)) === 0, JSON.stringify(await page.run(RESCUED)));
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
