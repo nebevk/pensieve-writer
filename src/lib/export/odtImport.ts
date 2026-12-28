@@ -108,7 +108,7 @@ function textLook(properties: XmlElement | undefined): TextLook {
 /** The styles a file names: its own (styles.xml) and those made for one place (content.xml's automatic ones). */
 function readStyles(content: XmlElement, styles: XmlElement | null) {
   const byName = new Map<string, Style>();
-  const lists = new Map<string, Map<number, boolean>>();
+  const lists = new Map<string, Map<number, number | null>>();
   const take = (holder: XmlElement | null, named: boolean) => {
     for (const element of holder ? elementsOf(holder) : []) {
       const name = element.attrs["style:name"];
@@ -127,12 +127,12 @@ function readStyles(content: XmlElement, styles: XmlElement | null) {
           ...(paragraph?.attrs["fo:text-indent"] !== undefined ? { firstLine: twips(paragraph.attrs["fo:text-indent"]) } : {}),
         });
       } else if (element.name === "text:list-style") {
-        // Each level of a list numbered or bulleted.
-        const levels = new Map<number, boolean>();
+        // The number each level of a list starts at, or null where it is bulleted.
+        const levels = new Map<number, number | null>();
         for (const level of elementsOf(element)) {
           const depth = Number(level.attrs["text:level"]) - 1;
-          if (level.name === "text:list-level-style-number") levels.set(depth, true);
-          else if (level.name.startsWith("text:list-level-style-")) levels.set(depth, false);
+          if (level.name === "text:list-level-style-number") levels.set(depth, Number(level.attrs["text:start-value"] ?? 1));
+          else if (level.name.startsWith("text:list-level-style-")) levels.set(depth, null);
         }
         lists.set(name, levels);
       }
@@ -162,7 +162,7 @@ function readStyles(content: XmlElement, styles: XmlElement | null) {
     }
     return merged;
   };
-  return { resolve, ordered: (list: string, level: number) => lists.get(list)?.get(level) ?? false };
+  return { resolve, startOf: (list: string, level: number) => lists.get(list)?.get(level) ?? null };
 }
 
 const run = (look: TextLook, children: MammothElement[]): MammothElement => ({
@@ -186,7 +186,7 @@ function base64(bytes: Uint8Array): string {
 
 /** The file's text as the document model Word's reader makes, with its pictures read. */
 async function odtDocument(content: XmlElement, styles: XmlElement | null, files: ZipFiles): Promise<{ document: MammothDocument; pictures: Map<MammothElement, string> }> {
-  const { resolve, ordered } = readStyles(content, styles);
+  const { resolve, startOf } = readStyles(content, styles);
   const notes = new Map<string, MammothElement[]>();
   const comments: { commentId: string; body: MammothElement[] }[] = [];
   // A comment on words, waiting for where they end.
@@ -304,7 +304,7 @@ async function odtDocument(content: XmlElement, styles: XmlElement | null, files
       styleName: heading ? `Heading ${heading}` : shown || null,
       alignment: style.align ?? null,
       indent: { start: !list && style.indent ? String(style.indent) : null, end: null, firstLine: !list && style.firstLine ? String(style.firstLine) : null, hanging: null },
-      numbering: list ? { level: list.level, isOrdered: ordered(list.style, list.level) } : null,
+      numbering: list ? { level: list.level, isOrdered: startOf(list.style, list.level) !== null } : null,
       children,
     };
   };
@@ -323,6 +323,9 @@ async function odtDocument(content: XmlElement, styles: XmlElement | null, files
     return { type: "table", children: rows };
   };
 
+  // The number each list came to, by its id, and the last one's as "", for a list that goes on from another.
+  const reached = new Map<string, number>();
+
   /** The paragraphs, lists and tables of a stretch of the file, in order. */
   function blocks(children: XmlNode[], list: { style: string; level: number } | null = null): MammothElement[] {
     const out: MammothElement[] = [];
@@ -333,7 +336,20 @@ async function odtDocument(content: XmlElement, styles: XmlElement | null, files
       else if (node.name === "text:list") {
         const style = node.attrs["text:style-name"] ?? list?.style ?? "";
         const level = list ? list.level + 1 : 0;
-        for (const item of elementsOf(node)) if (item.name === "text:list-item" || item.name === "text:list-header") out.push(...blocks(item.children, { style, level }));
+        const from = node.attrs["text:continue-numbering"] === "true" ? "" : node.attrs["text:continue-list"];
+        let number = (from === undefined ? undefined : reached.get(from)) ?? (startOf(style, level) ?? 1) - 1;
+        for (const item of elementsOf(node)) {
+          if (item.name !== "text:list-item" && item.name !== "text:list-header") continue;
+          const inside = blocks(item.children, { style, level });
+          // The number stands in front of the item's first paragraph.
+          const first = inside[0]?.numbering;
+          if (item.name === "text:list-item" && first?.isOrdered && first.level === level) {
+            number = Number(item.attrs["text:start-value"] ?? number + 1);
+            first.number = number;
+          }
+          out.push(...inside);
+        }
+        reached.set("", number).set(node.attrs["xml:id"] ?? "", number);
       } else if (node.name === "text:numbered-paragraph") {
         const level = Math.max(0, (Number(node.attrs["text:level"]) || 1) - 1);
         out.push(...blocks(node.children, { style: node.attrs["text:style-name"] ?? "", level }));

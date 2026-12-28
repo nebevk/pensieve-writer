@@ -59,7 +59,7 @@ describe("Book view and text exports", () => {
     expect(markdown).toContain("Dear Ana,\\\nthe house is yours.");
     expect(markdown).toContain(`![The lantern house](${picture})`);
     expect(markdown).toContain("> First line of the letter.\n>\n> Second paragraph.");
-    expect(markdown).toContain("1. Keys\n   - brass\n1. Lamp");
+    expect(markdown).toContain("1. Keys\n    - brass\n2. Lamp");
     expect(markdown).toContain("[link](https://example.com)");
     expect(markdown).not.toContain("javascript:");
     // Markers hug the words, or Markdown ignores them.

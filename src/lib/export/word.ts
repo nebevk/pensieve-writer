@@ -29,6 +29,7 @@ import { startsPart } from "$lib/chapters/page";
 import { WORD_STYLES } from "./wordStyles";
 import { HIGHLIGHTS, TEXT_COLOURS, highlightColour, textColour } from "$lib/editor/colours";
 import { fontName, pointSize } from "$lib/prefs";
+import { listStart } from "./document";
 import { WORD_FONTS } from "./wordFonts";
 
 /**
@@ -142,7 +143,8 @@ type Context = {
   assets: WordAssets;
   /** The chapter's language when it differs from the book's; the book's is the document default. */
   language?: { value: string };
-  lists: { next: number };
+  /** The numbered lists so far, and those with numbering of their own: where each starts. */
+  lists: { next: number; own: { reference: string; level: number; start: number }[] };
   /** Word's footnotes for the whole book, numbered across chapters. */
   footnotes: { next: number; items: Record<string, { children: Paragraph[] }> };
   /** Word's comments for the whole book. */
@@ -351,9 +353,15 @@ function picture(node: JsonNode, ctx: Context): Paragraph {
 /** A list's items as numbered or bulleted paragraphs; `spaced` puts the page's gap above the first. */
 function listParagraphs(list: JsonNode, ctx: Context, level: number, quote: boolean, spaced = false): Paragraph[] {
   const ordered = list.type === "orderedList";
-  const reference = ordered ? "pv-numbers" : "pv-bullets";
   // Each numbered list gets its own instance, so it starts again at 1.
   const instance = ordered ? ++ctx.lists.next : 0;
+  let reference = ordered ? "pv-numbers" : "pv-bullets";
+  // An instance starts only its outer level, and at the numbering's own number: a list inside another, or one that
+  // starts at 12, gets numbering of its own.
+  if (ordered && (level > 0 || listStart(list) !== 1)) {
+    reference = `pv-numbers-${instance}`;
+    ctx.lists.own.push({ reference, level, start: listStart(list) });
+  }
   const out: Paragraph[] = [];
   for (const item of list.content ?? []) {
     let first = true;
@@ -456,7 +464,7 @@ export function buildWordDocument(book: WordBook, look: WordLook, assets: WordAs
     size: m.page,
     margin: { top: m.top, bottom: m.top, left: m.side, right: m.side, header: 720, footer: 720 },
   };
-  const lists = { next: 0 };
+  const lists: Context["lists"] = { next: 0, own: [] };
   const footnotes: Context["footnotes"] = { next: 1, items: {} };
   const comments: ICommentOptions[] = [];
   const chapters = [...book.chapters].sort((a, b) => a.position - b.position);
@@ -514,6 +522,17 @@ export function buildWordDocument(book: WordBook, look: WordLook, assets: WordAs
   const subheadingSize = Math.round(m.halfPoints * 1.2);
   const bulletGlyphs = ["•", "◦", "▪"];
   const numberFormats = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
+  const numbers = ({ reference, level: own, start }: Context["lists"]["own"][number]) => ({
+    reference,
+    levels: [0, 1, 2, 3, 4, 5].map((level) => ({
+      level,
+      start: level === own ? start : 1,
+      format: numberFormats[level % 3],
+      text: `%${level + 1}.`,
+      alignment: AlignmentType.LEFT,
+      style: { paragraph: { indent: { left: listIndent(level), hanging: 360 } } },
+    })),
+  });
 
   return new Document({
     title: book.title,
@@ -593,16 +612,7 @@ export function buildWordDocument(book: WordBook, look: WordLook, assets: WordAs
             style: { paragraph: { indent: { left: listIndent(level), hanging: 280 } } },
           })),
         },
-        {
-          reference: "pv-numbers",
-          levels: [0, 1, 2, 3, 4, 5].map((level) => ({
-            level,
-            format: numberFormats[level % 3],
-            text: `%${level + 1}.`,
-            alignment: AlignmentType.LEFT,
-            style: { paragraph: { indent: { left: listIndent(level), hanging: 360 } } },
-          })),
-        },
+        ...[{ reference: "pv-numbers", level: 0, start: 1 }, ...lists.own].map(numbers),
       ],
     },
     sections,

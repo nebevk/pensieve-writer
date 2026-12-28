@@ -65,11 +65,15 @@ function lists(body: HTMLElement) {
       const level = Number(LIST.exec(item.getAttribute("style") ?? "")?.[2] ?? 1);
       // The bullet or number Word typed in front of the item, and the spaces after it.
       const marker = item.querySelector("span[style*='mso-list:Ignore'], span[style*='mso-list: Ignore']");
-      const ordered = /^\s*([0-9]+|[a-z]|[ivxlc]+)[.)]/i.test(marker?.textContent ?? "");
+      const typed = marker?.textContent ?? "";
+      const ordered = /^\s*([0-9]+|[a-z]|[ivxlc]+)[.)]/i.test(typed);
       marker?.remove();
       while (stack.length > 0 && stack[stack.length - 1].level > level) stack.pop();
       if (stack.length === 0 || stack[stack.length - 1].level < level) {
         const list = doc.createElement(ordered ? "ol" : "ul");
+        // It starts at the number its first item has in Word.
+        const number = /(\d+)[.)]?\s*$/.exec(typed)?.[1];
+        if (ordered && number && number !== "1") list.setAttribute("start", number);
         const holder = stack.length > 0 ? stack[stack.length - 1].list.lastElementChild : null;
         if (holder) holder.append(list);
         else item.before(list);

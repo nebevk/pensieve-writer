@@ -6,7 +6,8 @@ declare module "mammoth" {
     value?: string;
     styleId?: string | null;
     styleName?: string | null;
-    numbering?: { level: string | number; isOrdered: boolean } | null;
+    /** `number` is what the file shows in front of it, put there by wordNumbers.ts and the OpenDocument reader. */
+    numbering?: { level: string | number; isOrdered: boolean; number?: number } | null;
     alignment?: string | null;
     indent?: { start: string | null; end: string | null; firstLine: string | null; hanging: string | null };
     isBold?: boolean;

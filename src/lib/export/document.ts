@@ -35,6 +35,8 @@ export type Block = {
   inlines: Inline[];
   /** How deeply a list item is nested; 0 is the outer list. */
   depth?: number;
+  /** The number in front of a numbered item, counted from where its list starts. */
+  number?: number;
   /** A picture's source and description. */
   src?: string;
   alt?: string;
@@ -45,7 +47,7 @@ export type Block = {
 type JsonNode = {
   type?: string;
   text?: string;
-  attrs?: { level?: number; textAlign?: string; firstLine?: boolean; src?: string; alt?: string; text?: string };
+  attrs?: { level?: number; textAlign?: string; firstLine?: boolean; src?: string; alt?: string; text?: string; start?: number };
   marks?: { type?: string; attrs?: { href?: string; color?: string; name?: string; pt?: number } }[];
   content?: JsonNode[];
 };
@@ -94,12 +96,24 @@ function asLines(pieces: Inline[][]): Inline[] {
   return pieces.flatMap((piece, index) => (index > 0 ? [BREAK, ...piece] : piece));
 }
 
+/** The number a numbered list starts at: 1, unless it says another that Word and Markdown can hold as well. */
+export function listStart(list: { attrs?: { start?: unknown } }): number {
+  const start = list.attrs?.start;
+  return typeof start === "number" && Number.isInteger(start) && start >= 0 && start <= 999_999_999 ? start : 1;
+}
+
 function listBlocks(list: JsonNode, depth: number, into: Block[], notes: Notes) {
-  const kind = list.type === "orderedList" ? "number" : "bullet";
+  const numbered = list.type === "orderedList";
+  let number = listStart(list);
   for (const item of list.content ?? []) {
     const parts = item.content ?? [];
     // An item's own paragraphs stay together; lists inside it follow, one level deeper.
-    into.push({ kind, depth, inlines: asLines(parts.filter((part) => !isList(part)).map((part) => inlinesFrom(part.content, notes))) });
+    into.push({
+      kind: numbered ? "number" : "bullet",
+      depth,
+      ...(numbered ? { number: number++ } : {}),
+      inlines: asLines(parts.filter((part) => !isList(part)).map((part) => inlinesFrom(part.content, notes))),
+    });
     for (const part of parts) if (isList(part)) listBlocks(part, depth + 1, into, notes);
   }
 }
@@ -175,24 +189,28 @@ function inlineHtml(inlines: Inline[]): string {
 
 export function blocksToHtml(blocks: Block[]): string {
   let html = "";
-  // The lists still open, outermost first. Each has an unfinished <li>, so a deeper list nests inside it.
-  const open: string[] = [];
+  // The lists still open, outermost first, with the number each has come to. Each has an unfinished <li>, so a
+  // deeper list nests inside it.
+  const open: { tag: string; number: number }[] = [];
   const closeListsTo = (depth: number) => {
-    while (open.length > depth) html += `</li></${open.pop()}>`;
+    while (open.length > depth) html += `</li></${open.pop()?.tag}>`;
   };
   blocks.forEach((block, index) => {
     if (isItem(block)) {
       const tag = block.kind === "bullet" ? "ul" : "ol";
       const depth = block.depth ?? 0;
+      const number = block.number ?? 0;
       closeListsTo(depth + 1);
       if (open.length === depth + 1) {
-        if (open[depth] === tag) html += "</li>";
+        // A list goes on while its numbers do: another one right under it starts at its own.
+        if (open[depth].tag === tag && (tag === "ul" || number === open[depth].number + 1)) html += "</li>";
         else closeListsTo(depth);
       }
       while (open.length < depth + 1) {
-        html += `<${tag}>`;
-        open.push(tag);
+        html += tag === "ol" && number !== 1 ? `<ol start="${number}">` : `<${tag}>`;
+        open.push({ tag, number });
       }
+      open[depth].number = number;
       html += `<li>${inlineHtml(block.inlines)}`;
       return;
     }
@@ -248,16 +266,24 @@ function inlineMarkdown(inlines: Inline[], label: string): string {
     .join("");
 }
 
-function blockMarkdown(block: Block, label: string): string {
-  const inner = inlineMarkdown(block.inlines, label);
-  if (block.kind === "h1") return `# ${inner}`;
-  if (block.kind === "h2") return `## ${inner}`;
-  if (block.kind === "h3") return `### ${inner}`;
+/** A number and a dot at a line's start, as in a date, begin a list in Markdown: a backslash before the dot keeps them text. */
+const keepNumbers = (markdown: string) => markdown.replace(/^([ \t]*\d{1,9})([.)])(?=\s|$)/gm, "$1\\$2");
+
+/** `indents` is how far in each level of a list stands, kept from item to item. */
+function blockMarkdown(block: Block, label: string, indents: string[]): string {
+  const words = inlineMarkdown(block.inlines, label);
+  if (block.kind === "h1") return `# ${words}`;
+  if (block.kind === "h2") return `## ${words}`;
+  if (block.kind === "h3") return `### ${words}`;
+  const inner = keepNumbers(words);
   // A line break continues the quotation or the list item on its next line.
   if (block.kind === "quote") return `> ${inner.replaceAll("\n", "\n> ")}`;
   if (isItem(block)) {
-    const indent = "   ".repeat(block.depth ?? 0);
-    return `${indent}${block.kind === "bullet" ? "- " : "1. "}${inner.replaceAll("\n", `\n${indent}   `)}`;
+    // What is inside an item stands under its words: four spaces a level, more after a long number ("100. ").
+    const depth = block.depth ?? 0;
+    const sign = block.kind === "bullet" ? "-" : `${block.number}.`;
+    indents[depth + 1] = indents[depth] + " ".repeat(Math.max(4, sign.length + 1));
+    return `${indents[depth]}${sign} ${inner.replaceAll("\n", `\n${indents[depth + 1]}`)}`;
   }
   if (block.kind === "image") {
     return block.src && SAFE_PICTURE.test(block.src) ? `![${block.alt ?? ""}](${markdownUrl(block.src)})` : "";
@@ -270,32 +296,30 @@ function blockMarkdown(block: Block, label: string): string {
 
 /** `label` keeps footnotes from different chapters apart in one Markdown file: [^2-1] is chapter 2's first. */
 export function blocksToMarkdown(blocks: Block[], label = ""): string {
+  const indents = [""];
+  const empty = (item: Block) => !item.inlines.some((inline) => inline.lineBreak || inline.footnote || inline.text.trim());
   return blocks
     .map((block, index) => {
       const previous = blocks[index - 1];
-      if (!previous) return blockMarkdown(block, label);
+      const words = blockMarkdown(block, label, indents);
+      if (!previous) return words;
+      // A list right under an item's words is read as more of them, unless it starts at 1 and with words of its own.
+      const apart = (block.depth ?? 0) > (previous.depth ?? 0) && !empty(previous) && ((block.number ?? 1) !== 1 || empty(block));
       // Items of one list sit on consecutive lines; paragraphs of one quotation stay in it.
-      const gap = isItem(block) && isItem(previous) ? "\n" : block.kind === "quote" && previous.kind === "quote" ? "\n>\n" : "\n\n";
-      return gap + blockMarkdown(block, label);
+      const gap = isItem(block) && isItem(previous) && !apart ? "\n" : block.kind === "quote" && previous.kind === "quote" ? "\n>\n" : "\n\n";
+      return gap + words;
     })
     .join("");
 }
 
 export function blocksToPlain(blocks: Block[]): string {
-  const numbers: number[] = [];
   return blocks
     .map((block, index) => {
       const text = block.inlines
         .map((inline) => (inline.lineBreak ? "\n" : inline.footnote ? `[${inline.footnote}]` : inline.text))
         .join("");
       const gap = index === 0 ? "" : isItem(block) && isItem(blocks[index - 1]) ? "\n" : "\n\n";
-      if (isItem(block)) {
-        const depth = block.depth ?? 0;
-        numbers.length = depth + 1;
-        numbers[depth] = block.kind === "number" ? (numbers[depth] ?? 0) + 1 : 0;
-        return `${gap}${"  ".repeat(depth)}${block.kind === "number" ? `${numbers[depth]}.` : "-"} ${text}`;
-      }
-      numbers.length = 0;
+      if (isItem(block)) return `${gap}${"  ".repeat(block.depth ?? 0)}${block.kind === "number" ? `${block.number}.` : "-"} ${text}`;
       if (block.kind === "image") return `${gap}${block.alt ? `[Picture: ${block.alt}]` : "[Picture]"}`;
       if (block.kind === "rule") return `${gap}* * *`;
       if (block.kind === "notes") return gap + (block.notes ?? []).map((note, index) => `[${index + 1}] ${note}`).join("\n");

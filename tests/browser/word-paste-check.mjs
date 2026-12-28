@@ -3,7 +3,8 @@
 // (mso-list:Ignore), a footnote as a numbered link with its text at the end, an empty line of a no-break
 // space, a language on every run, Word's own o:p elements and conditional comments. Pasted at the end of
 // the example article (a writing of one page, so its headings stay headings), the page must hold headings,
-// paragraphs, italics and bold, real lists, a Pensieve footnote, č, š and ž, and nothing of Word's markup.
+// paragraphs, italics and bold, real lists, a Pensieve footnote, č, š and ž, and nothing of Word's markup. A list keeps
+// the number it starts at in Word, and plain text that begins with a date stays a line (IMP-94).
 // Usage: node word-paste-check.mjs [port]
 import { readFileSync } from "node:fs";
 import { connect, sleep } from "./cdp.mjs";
@@ -46,27 +47,30 @@ await clickFound(page, `[...document.querySelectorAll(".library button.tree-row.
 await until(`(document.querySelector(".paper .ProseMirror")?.innerText ?? "").includes("keyboard")`);
 await sleep(800);
 
-// Pasted from Word on a new line at the end of the article, as Word puts it on the clipboard.
-await page.run(`(() => {
-  const editor = document.querySelector(".paper .ProseMirror");
-  editor.focus();
-  const range = document.createRange();
-  range.selectNodeContents(editor);
-  range.collapse(false);
-  getSelection().removeAllRanges();
-  getSelection().addRange(range);
-  return true;
-})()`);
-await page.key("Enter", "Enter", 13);
-await sleep(200);
-await page.run(`(() => {
-  const editor = document.querySelector(".paper .ProseMirror");
-  const data = new DataTransfer();
-  data.setData("text/html", ${JSON.stringify(WORD)});
-  data.setData("text/plain", "Pod lipo");
-  editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  return true;
-})()`);
+/** Pastes on a new line at the end of the article: `html` as Word puts it on the clipboard, or plain text alone. */
+const pasteAtEnd = async (html, plain) => {
+  await page.run(`(() => {
+    const editor = document.querySelector(".paper .ProseMirror");
+    editor.focus();
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    return true;
+  })()`);
+  await page.key("Enter", "Enter", 13);
+  await sleep(200);
+  await page.run(`(() => {
+    const editor = document.querySelector(".paper .ProseMirror");
+    const data = new DataTransfer();
+    if (${JSON.stringify(html)}) data.setData("text/html", ${JSON.stringify(html)});
+    data.setData("text/plain", ${JSON.stringify(plain)});
+    editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    return true;
+  })()`);
+};
+await pasteAtEnd(WORD, "Pod lipo");
 await until(`(document.querySelector(".paper .ProseMirror")?.innerText ?? "").includes("lipa bo zacvetela")`);
 await sleep(500);
 
@@ -118,6 +122,16 @@ await page.key("s", "KeyS", 83, 2);
 await until(`/^Saved/.test(document.querySelector(".titlebar .save")?.textContent.trim() ?? "")`);
 const stored = await page.run(`(() => { for (const db of window.__PV_HARNESS__.books.values()) { const r = db.exec("SELECT c.content_json FROM chapters c JOIN projects p ON c.project_id = p.id WHERE p.title LIKE 'Why I write by hand first%'"); if (r[0]) return r[0].values[0][0]; } return ""; })()`);
 check("saved with its lists and footnote", stored.includes('"type":"bulletList"') && stored.includes('"type":"orderedList"') && stored.includes('"text":"Babica je govorila po dolenjsko."'), stored.length + " characters");
+
+// A list that starts at 12 in Word, and a line of plain text.
+const item = (place, marker, words) =>
+  `<p class=MsoListParagraphCxSp${place} style='text-indent:-18.0pt;mso-list:l1 level1 lfo2'><![if !supportLists]><span lang=SL><span style='mso-list:Ignore'>${marker}<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span lang=SL>${words}<o:p></o:p></span></p>`;
+await pasteAtEnd(`<html xmlns:o="urn:schemas-microsoft-com:office:office"><body lang=SL><p class=MsoNormal>Prej.</p>${item("First", "12.", "junija")}${item("Last", "13.", "julija")}<p class=MsoNormal>Potem.</p></body></html>`, "Prej.");
+await until(`(document.querySelector(".paper .ProseMirror")?.innerText ?? "").includes("Potem.")`);
+const dates = await page.run(`(() => { const list = [...document.querySelectorAll(".paper .ProseMirror > ol")].at(-1); return list ? list.start + ":" + [...list.querySelectorAll("p")].map((el) => el.textContent.trim()).join("|") : ""; })()`);
+check("a list that starts at 12 in Word starts there on the page", dates === "12:junija|julija", dates);
+await pasteAtEnd("", "12. junija je prišel.");
+check("plain text that begins with a date stays a line", await until(`[...document.querySelectorAll(".paper .ProseMirror > p")].some((el) => el.textContent === "12. junija je prišel.")`, 20), await page.run(`document.querySelector(".paper .ProseMirror").lastElementChild.textContent`));
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);

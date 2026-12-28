@@ -136,6 +136,8 @@ const ATX = /^\s{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const RULE = /^\s{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const QUOTE = /^\s{0,3}>/;
 const LIST_ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
+// Under a paragraph's line only a bullet or "1." begins a list, as Markdown has it: "12. junija" there is still the sentence.
+const LIST_START = /^[ \t]*(?:[-*+]|1[.)])(?:[ \t]|$)/;
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
 const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const SETEXT = /^\s{0,3}(=+|-+)\s*$/;
@@ -143,7 +145,7 @@ const NOTE = /^\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
 const SAFE_LINK = /^(https?:|mailto:)/i;
 const PICTURE = /^data:image\/(png|jpe?g|gif|webp|bmp);base64,/i;
 
-const startsBlock = (line: string) => FENCE.test(line) || ATX.test(line) || RULE.test(line) || QUOTE.test(line) || LIST_ITEM.test(line);
+const startsBlock = (line: string) => FENCE.test(line) || ATX.test(line) || RULE.test(line) || QUOTE.test(line) || LIST_START.test(line);
 const width = (indent: string) => indent.replace(/\t/g, "    ").length;
 
 /** What a Markdown file is made of, before it is shared into chapters: headings, and everything else. */
@@ -341,14 +343,19 @@ function joinLines(lines: string[], reading: Reading): string {
 
 /** A list starting at `start`, with its nested lists; returns it and the line after it. */
 function listAt(lines: string[], start: number, reading: Reading): [JsonNode, number, JsonNode[]] {
-  type Entry = { indent: number; ordered: boolean; lines: string[] };
+  // `number` is the item's own, or null at a bullet.
+  type Entry = { indent: number; number: number | null; lines: string[] };
   const entries: Entry[] = [];
   let index = start;
   while (index < lines.length) {
     const line = lines[index];
     const item = LIST_ITEM.exec(line);
     if (item) {
-      entries.push({ indent: width(item[1]), ordered: /\d/.test(item[2]), lines: [item[3] ?? ""] });
+      const entry: Entry = { indent: width(item[1]), number: /\d/.test(item[2]) ? parseInt(item[2], 10) : null, lines: [item[3] ?? ""] };
+      // Another kind of sign, or a number lower than the last one, begins another list right under this one.
+      const last = entries.findLast((other) => other.indent <= entry.indent);
+      if (last && entry.indent === entries[0].indent && ((last.number === null) !== (entry.number === null) || (entry.number ?? 0) < (last.number ?? 0))) break;
+      entries.push(entry);
       index += 1;
       continue;
     }
@@ -379,9 +386,11 @@ function listAt(lines: string[], start: number, reading: Reading): [JsonNode, nu
     const paragraphs = groups.filter((group) => group.length > 0).map((group) => paragraph(inline(joinLines(group, reading), reading, images)));
     return { type: "listItem", content: paragraphs.length > 0 ? paragraphs : [paragraph([])] };
   };
-  const listOf = (ordered: boolean): JsonNode => ({ type: ordered ? "orderedList" : "bulletList", content: [] });
+  // A numbered list starts at its first item's number.
+  const listOf = (number: number | null): JsonNode =>
+    number === null ? { type: "bulletList", content: [] } : { type: "orderedList", ...(number !== 1 ? { attrs: { start: number } } : {}), content: [] };
 
-  const root = listOf(entries[0].ordered);
+  const root = listOf(entries[0].number);
   const stack: { indent: number; list: JsonNode }[] = [{ indent: entries[0].indent, list: root }];
   for (const entry of entries) {
     while (stack.length > 1 && entry.indent < stack[stack.length - 1].indent) stack.pop();
@@ -389,7 +398,7 @@ function listAt(lines: string[], start: number, reading: Reading): [JsonNode, nu
     const items = top.list.content ?? [];
     // Indented under an item: a list inside that item.
     if (entry.indent >= top.indent + 2 && items.length > 0) {
-      const list = listOf(entry.ordered);
+      const list = listOf(entry.number);
       items[items.length - 1].content?.push(list);
       top = { indent: entry.indent, list };
       stack.push(top);

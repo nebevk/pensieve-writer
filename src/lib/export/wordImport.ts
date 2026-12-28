@@ -4,6 +4,7 @@ import { APP_NAME } from "$lib/edition";
 import { WORD_STYLES } from "./wordStyles";
 import { HIGHLIGHTS, TEXT_COLOURS, highlightFromWord } from "$lib/editor/colours";
 import { fontFromWord } from "./wordFonts";
+import { numberLists } from "./wordNumbers";
 import { t } from "$lib/ui.svelte";
 
 /** A chapter read from a Word file, ready to become part of a book. */
@@ -54,6 +55,7 @@ export async function readWordFile(data: ArrayBuffer, fallbackTitle = "Imported"
     throw new Error(t("errWordUnreadable"));
   }
   if (!captured.document) throw new Error(t("errWordUnreadable"));
+  await numberLists(captured.document, data);
   return wordToChapters(captured.document, await readPictures(captured.document), fallbackTitle);
 }
 
@@ -264,7 +266,7 @@ export function wordToChapters(
   let title = "";
   const chapters: Building[] = [];
   let current: Building | null = null;
-  let lists: { node: JsonNode; level: number; ordered: boolean }[] = [];
+  let lists: { node: JsonNode; level: number; ordered: boolean; number?: number }[] = [];
   let quote: JsonNode | null = null;
   let pendingCap = "";
   // Empty lines since the last text: they part scenes, so they come in once more text follows in the chapter.
@@ -305,15 +307,19 @@ export function wordToChapters(
     for (; emptyLines > 0; emptyLines -= 1) target.nodes.push({ type: "paragraph" });
   };
 
-  const addList = (paragraph: JsonNode, level: number, ordered: boolean) => {
+  // `number` is the one in front of a numbered item, where the file gives it.
+  const addList = (paragraph: JsonNode, level: number, ordered: boolean, number?: number) => {
     while (lists.length > 0 && lists[lists.length - 1].level > level) lists.pop();
     let top = lists[lists.length - 1];
-    if (top && top.level === level && top.ordered !== ordered) {
+    // Another kind of list begins one, and so does a number that doesn't follow the last.
+    const follows = number === undefined || top?.number === undefined || number === top.number + 1;
+    if (top && top.level === level && (top.ordered !== ordered || !follows)) {
       lists.pop();
       top = lists[lists.length - 1];
     }
     if (!top || top.level < level) {
-      const list: JsonNode = { type: ordered ? "orderedList" : "bulletList", content: [] };
+      const start = ordered && number !== undefined && number !== 1 ? { attrs: { start: number } } : {};
+      const list: JsonNode = { type: ordered ? "orderedList" : "bulletList", ...start, content: [] };
       const parentItem = top?.node.content?.[top.node.content.length - 1];
       if (parentItem) parentItem.content?.push(list);
       else chapter().nodes.push(list);
@@ -321,6 +327,7 @@ export function wordToChapters(
       top = lists[lists.length - 1];
     }
     top.node.content?.push({ type: "listItem", content: [paragraph] });
+    top.number = number;
   };
 
   for (const item of items) {
@@ -389,6 +396,9 @@ export function wordToChapters(
     if (!hasText(content) && images.length === 0) {
       const last = (current as Building | null)?.nodes.at(-1);
       if (last && last.type !== "heading" && level === null && !item.numbering && !isQuote(item)) emptyLines += 1;
+      // An item with nothing in it is left out, and its list goes on.
+      const list = item.numbering && lists.find((open) => open.level === (Number(item.numbering?.level) || 0));
+      if (list) list.number = item.numbering?.number;
       continue;
     }
     const target = chapter();
@@ -407,7 +417,7 @@ export function wordToChapters(
         target.nodes.push({ type: "heading", attrs: headingAttrs, content });
       } else if (item.numbering) {
         quote = null;
-        addList({ type: "paragraph", content }, Number(item.numbering.level) || 0, item.numbering.isOrdered);
+        addList({ type: "paragraph", content }, Number(item.numbering.level) || 0, item.numbering.isOrdered, item.numbering.number);
       } else if (isQuote(item)) {
         lists = [];
         if (!quote) {
