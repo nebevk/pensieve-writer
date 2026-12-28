@@ -158,8 +158,21 @@
   window.__PV_HARNESS__.keepAll = keepAll;
   addEventListener("pagehide", keepAll);
   addEventListener("beforeunload", keepAll);
+  // The settings a check leaves for the next page load stay as it wrote them: this page, on its way out and perhaps
+  // still starting, no longer writes its own over them.
+  const setItem = Storage.prototype.setItem;
+  let settingsLeft = false;
+  Storage.prototype.setItem = function (key, value) {
+    if (key === "pensieve-prefs") {
+      const ours = !/\/_app\//.test(new Error().stack ?? "");
+      if (settingsLeft && !ours) return;
+      settingsLeft ||= ours;
+    }
+    setItem.call(this, key, value);
+  };
   /** A clean disk for the next page load: nothing kept from this one. */
   window.__PV_HARNESS__.forget = () => {
+    settingsLeft = true;
     dirty.clear();
     removeEventListener("pagehide", keepAll);
     removeEventListener("beforeunload", keepAll);
