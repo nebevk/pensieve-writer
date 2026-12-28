@@ -80,6 +80,9 @@
     onFound?: (found: Found) => void;
   } = $props();
 
+  // The bar over the page's foot reaches 46 px up (Zen's 48): a line lower than this is under it, or nearly (IMP-93).
+  const BAR_ROOM = 55;
+
   let typewriterOn = false;
   let liveOn = true;
   let reportText: ((text: string, docId?: string) => void) | undefined;
@@ -202,6 +205,14 @@
         // Ctrl+/ opens the list of shortcuts. On a Slovenian keyboard that is Ctrl+Shift+7, which the
         // editor would also take by the key's place as a numbered list: the page leaves it to the window.
         handleKeyDown: (_view, event) => (event.ctrlKey || event.metaKey) && event.key === "/",
+        // On a page, the line she writes stays above the bar over its foot (IMP-93): one lower than the threshold moves
+        // the page until the margin is free under it. The other sides are ProseMirror's own 0 and 5; a note has no bar.
+        ...(page
+          ? {
+              scrollThreshold: { top: 0, right: 0, bottom: BAR_ROOM, left: 0 },
+              scrollMargin: { top: 5, right: 5, bottom: BAR_ROOM + 5, left: 5 },
+            }
+          : {}),
       },
       onUpdate: ({ editor: current }) => {
         // An edit that leaves the cursor where it was, such as a comment turned into a to-do, changes

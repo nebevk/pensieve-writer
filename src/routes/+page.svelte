@@ -3384,6 +3384,7 @@
     margin: 0;
   }
 
+  /* With the bar, 46 px over the foot: the line she writes is kept above it (BAR_ROOM in Editor.svelte). */
   .float-wrap {
     position: absolute;
     left: 50%;

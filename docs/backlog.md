@@ -101,7 +101,6 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 
 | ID | What | Status | Pri |
 |----|------|--------|-----|
-| **IMP-93** The floating bar covers her line | At the foot of a 1366×768 window the line she is typing lies under it. Fix: scroll so the line stays above the bar | Open | P2 |
 | **IMP-94** A date becomes a list | "12. junija" at the start of a paragraph turns into a numbered list, and every export numbers it from 1. Fix: only "1." starts a list, and a list keeps the number it starts at when exported | Open | P2 |
 | **IMP-95** Replace | It loses the capital ("Hiša" becomes "koča") and can drop a comment or a note link on the word. Fix: keep both | Open | P2 |
 | **IMP-96** Undo and her place | Going to another chapter or view and back forgets Undo and where she was (read) | Open | P2 |

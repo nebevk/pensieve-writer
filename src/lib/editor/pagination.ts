@@ -189,6 +189,8 @@ class Paginator {
   private blocks: Block[] = [];
   private onlyEdits = false;
   private grew = false;
+  // Whether she has turned the wheel since the last edit: the page then stays where she went (IMP-93).
+  private scrolled = false;
 
   constructor(
     private view: EditorView,
@@ -198,13 +200,17 @@ class Paginator {
     this.observer = new ResizeObserver(() => this.resized());
     this.observer.observe(view.dom);
     document.fonts?.addEventListener("loadingdone", this.fontsLoaded);
+    window.addEventListener("wheel", this.wheeled, { passive: true });
   }
 
   update(view: EditorView, previous: EditorState) {
     this.view = view;
     const sheet = key.getState(view.state)?.sheet ?? null;
     if (sheet !== (key.getState(previous)?.sheet ?? null)) this.soon("sheet", 0);
-    else if (sheet && view.state.doc !== previous.doc) this.soon("text");
+    else if (sheet && view.state.doc !== previous.doc) {
+      this.scrolled = false;
+      this.soon("text");
+    }
   }
 
   destroy() {
@@ -212,10 +218,15 @@ class Paginator {
     if (this.frame) cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     document.fonts?.removeEventListener("loadingdone", this.fontsLoaded);
+    window.removeEventListener("wheel", this.wheeled);
   }
 
   // A font that loaded matters only if it changed the text's size.
   private fontsLoaded = () => this.resized();
+
+  private wheeled = () => {
+    this.scrolled = true;
+  };
 
   private soon(reason: Reason, delay = PAUSE) {
     if (reason === "sheet" || reason === "width") this.onlyEdits = false;
@@ -333,6 +344,13 @@ class Paginator {
     return { sheet, block };
   }
 
+  /** Whether the line with the cursor is in sight on the page. */
+  private lineInSight(): boolean {
+    const stage = this.view.dom.closest(".stage")?.getBoundingClientRect();
+    const line = this.view.coordsAtPos(this.view.state.selection.head, 1);
+    return stage !== undefined && line.top >= stage.top && line.bottom <= stage.bottom;
+  }
+
   private paginate() {
     const view = this.view;
     const reason = this.reason ?? "height";
@@ -363,6 +381,8 @@ class Paginator {
     // block begins on. Measuring the whole chapter again is the slow part of a pause.
     const since = (reason === "text" || reason === "height") && this.onlyEdits;
     if (since && this.unmoved()) return;
+    // A break put in above the line she writes carries it down a sheet, so the page goes on with it (below).
+    const follow = reason === "text" && !this.scrolled && this.lineInSight();
     const began = performance.now();
     // Sheet n's text begins n sheets and gaps below the first's.
     const pitch = sheet.height + sheet.gap;
@@ -411,5 +431,7 @@ class Paginator {
     }
     this.lastPass = performance.now();
     this.report(breaks.length + 1);
+    // As at a key: the line lay below the window's foot until the next one (IMP-93). Not once she has scrolled away.
+    if (moved && follow) view.dispatch(view.state.tr.scrollIntoView());
   }
 }
