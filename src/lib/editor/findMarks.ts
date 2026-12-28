@@ -137,6 +137,12 @@ export function searchPage(view: EditorView, query: string, options: FindOptions
   return foundOnPage(view.state);
 }
 
+/** Marks every place the words are, and leaves her cursor where it is: she is writing on the page. */
+export function markPage(view: EditorView, query: string, options: FindOptions): Found {
+  show(view, view.state.tr, { query, options, matches: findMatches(view.state.doc, query, options), current: -1 });
+  return foundOnPage(view.state);
+}
+
 /** Looks for the words and goes to the `nth` time they are from `start` on: the place find's list pointed to. */
 export function searchPageAt(view: EditorView, query: string, options: FindOptions, nth: number, start = 0): Found {
   const matches = findMatches(view.state.doc, query, options);
@@ -228,6 +234,7 @@ export function clearFind(view: EditorView) {
  */
 export type FindTools = {
   search: typeof searchPage;
+  mark: typeof markPage;
   searchAt: typeof searchPageAt;
   step: typeof stepMatch;
   replace: typeof replaceMatch;
@@ -247,6 +254,7 @@ export const FindMarks = Extension.create<{ onFound: (found: Found) => void }, F
   addStorage() {
     return {
       search: searchPage,
+      mark: markPage,
       searchAt: searchPageAt,
       step: stepMatch,
       replace: replaceMatch,

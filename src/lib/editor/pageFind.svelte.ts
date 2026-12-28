@@ -89,7 +89,9 @@ export class PageFind {
         if (editor.isDestroyed) return;
         const now = tools.queryOf(editor.state);
         if (now.query === query && now.options.matchCase === options.matchCase && now.options.wholeWord === options.wholeWord) return;
-        this.found = tools.search(editor.view, query, options);
+        // With the keyboard on the page, the cursor there is hers: she turned to this chapter, or writes on in one
+        // a heading has just made. The words are only marked: selected, what she types next would go in over them.
+        this.found = editor.view.hasFocus() ? tools.mark(editor.view, query, options) : tools.search(editor.view, query, options);
       }, 120);
       return () => window.clearTimeout(timer);
     });
