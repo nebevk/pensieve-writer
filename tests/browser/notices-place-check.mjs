@@ -69,7 +69,7 @@ await page.key("Enter", "Enter", 13);
 await says(WHY);
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
-await clear("while saving fails, the window bar can still be read beside a notice", { "why it isn't saved": ".titlebar .save .error", "the save words": ".titlebar .save" });
+await clear("while saving fails, the window bar can still be read beside a notice", { "why it isn't saved": ".titlebar .error", "the save words": ".titlebar .save" });
 await tab("Oris");
 await sleep(400);
 await page.key("N", "KeyN", 78, 2 | 8);
@@ -79,7 +79,7 @@ await sleep(300);
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
 await says(WHY);
-await clear("in Outline too", { "why it isn't saved": ".titlebar .save .error", "the save words": ".titlebar .save" });
+await clear("in Outline too", { "why it isn't saved": ".titlebar .error", "the save words": ".titlebar .save" });
 await home();
 // One that goes by itself would be gone by now (notices.svelte.ts).
 const readIn = 4000 + 70 * ("Tega projekta ni več tam, kjer je bil: " + MISSING).length;

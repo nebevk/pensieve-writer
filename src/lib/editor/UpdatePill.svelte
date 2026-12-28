@@ -26,13 +26,15 @@
   onclick={onUpdate}
 >
   <Icon name="download" />
-  {#if offer.progress !== null}
-    {t("updateInstalling", { n: offer.progress })}
-  {:else if offer.failed}
-    {t("updateFailed")}
-  {:else}
-    {t("updateReady", { version: offer.version })}
-  {/if}
+  <span class="words">
+    {#if offer.progress !== null}
+      {t("updateInstalling", { n: offer.progress })}
+    {:else if offer.failed}
+      {t("updateFailed")}
+    {:else}
+      {t("updateReady", { version: offer.version })}
+    {/if}
+  </span>
 </button>
 
 <style>
@@ -40,7 +42,9 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    flex: none;
+    /* The last thing in the bar to be cut short, before the window buttons would leave the window (IMP-117). */
+    flex: 0 1 auto;
+    min-width: 33px;
     height: 22px;
     padding: 0 9px;
     border: 1px solid color-mix(in oklch, var(--pv-accent) 45%, transparent);
@@ -66,7 +70,13 @@
     color: var(--pv-danger);
   }
 
+  .update .words {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .update :global(svg) {
+    flex: none;
     width: 13px;
     height: 13px;
   }

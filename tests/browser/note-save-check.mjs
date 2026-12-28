@@ -26,7 +26,7 @@ const FIRST = "C:\\Users\\Eva\\Documents\\Pensieve\\My first project\\pensieve.d
 const DB = `window.__PV_HARNESS__.books.get(${JSON.stringify(`sqlite:${FIRST}`)})`;
 const query = (sql) => page.run(`(() => { const r = ${DB}.exec(${JSON.stringify(sql)}); return r[0] ? r[0].values : []; })()`);
 const UNREACHABLE = "Pensieve can't reach this project's file.";
-const BAR = `(document.querySelector(".titlebar .save")?.innerText ?? "")`;
+const BAR = `[...document.querySelectorAll(".titlebar .error, .titlebar .save")].map((el) => el.innerText).join(" ")`;
 const HOME = `(document.querySelector(".home-header .error")?.innerText ?? "")`;
 const RESCUED = `[...window.__PV_HARNESS__.keptCopies].filter(([key]) => key.startsWith("rescue/")).map(([, copy]) => copy.contents)`;
 const toEnd = (selector) =>

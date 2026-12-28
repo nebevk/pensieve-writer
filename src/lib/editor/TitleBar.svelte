@@ -58,7 +58,7 @@
     <!-- Still here: the page she types on has nothing moving beside it. -->
     <BrandMark {appearance} size={24} />
   </button>
-  <span class="project">{project || t("untitled")}</span>
+  <span class="project" title={project || t("untitled")}>{project || t("untitled")}</span>
   <div class="tabs" role="tablist" aria-label={t("views")}>
     {#each tabs as tab (tab.id)}
       <button
@@ -75,10 +75,10 @@
   {#if update}
     <UpdatePill offer={update} {onUpdate} />
   {/if}
-  <p class="save" class:quiet={saveState === "saving" || saveState === "unsaved"} class:problem={saveState === "error"}>
-    {#if error}
-      <span class="error" role="alert" title={error}>{error}</span>
-    {/if}
+  {#if error}
+    <span class="error" role="alert" title={error}>{error}</span>
+  {/if}
+  <p class="save" class:quiet={saveState === "saving" || saveState === "unsaved"} class:problem={saveState === "error"} title={error || undefined}>
     {#if saveState === "saved"}
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M3.5 8.2 6.4 11 12.5 4.8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
@@ -121,11 +121,22 @@
     padding: 0;
   }
 
-  .project {
-    color: var(--pv-text-muted);
-    white-space: nowrap;
+  /*
+   * Short of room, the project's name and why it isn't saved are cut short before the offer of a new version is.
+   * Whether it is saved stays whole, with why it isn't in its title, and the window buttons never leave the window
+   * (IMP-117).
+   */
+  .project,
+  .error {
+    flex: 0 100000 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .project {
+    color: var(--pv-text-muted);
     max-width: 12rem;
   }
 
@@ -161,6 +172,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    flex: none;
     margin: 0;
     color: var(--pv-success);
     font-size: var(--pv-text-sm);
@@ -178,8 +190,7 @@
 
   .error {
     max-width: 16rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: var(--pv-text-sm);
   }
 
   .save svg,

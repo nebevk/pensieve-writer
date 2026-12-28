@@ -74,9 +74,9 @@
   {#if error}
     <span class="error" role="alert" title={error}>{error}</span>
   {/if}
-  <span class="backup" class:none={backupState === "none"} class:failed={backupState === "failed"}>
+  <span class="backup" class:none={backupState === "none"} class:failed={backupState === "failed"} title={backupLabel}>
     {#if backupState === "done"}<Icon name="check" />{:else if backupState === "none"}<Icon name="cloudOff" />{/if}
-    {backupLabel}
+    <span class="words">{backupLabel}</span>
   </span>
   <span class="divider" aria-hidden="true"></span>
   <div class="themes" role="radiogroup" aria-label={t("theme")}>
@@ -121,7 +121,12 @@
     }
   }
 
-  /* The window buttons sit flush with the top right corner. */
+  /*
+   * The window buttons sit flush with the top right corner, and never leave the window (IMP-117). The search has the
+   * room the rest leaves it, from its lens alone to the whole field; when that isn't enough, the lines of words are
+   * cut short, whole in their titles, then the offer of a new version. Why her writing isn't saved keeps its first
+   * words through it all.
+   */
   .home-header :global(.controls) {
     margin-right: calc(-1 * var(--home-margin));
   }
@@ -140,24 +145,46 @@
     line-height: 1;
     /* The heading face sits a little high in its line: down to the middle of the basin. */
     padding-top: 2px;
+    white-space: nowrap;
+  }
+
+  /* The mark says it alone in the narrowest windows. */
+  @media (max-width: 920px) {
+    .name {
+      display: none;
+    }
   }
 
   .spacer {
     flex: 1;
   }
 
+  .backup,
+  .error {
+    /* They give way so much more than the offer of a new version that it stays whole as long as they can. */
+    flex: 0 100000 auto;
+  }
+
   .backup {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    /* Its icon or first letters at the least, to rest the mouse on. */
+    min-width: 36px;
     font-size: 13px;
     color: var(--pv-success);
     white-space: nowrap;
   }
 
   .backup :global(svg) {
+    flex: none;
     width: 14px;
     height: 14px;
+  }
+
+  .backup .words {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* No backup yet: a soft chip, as the design has it, so it is seen without alarm. */
@@ -178,6 +205,7 @@
   }
 
   .error {
+    min-width: 8rem;
     max-width: 16rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -233,8 +261,11 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    width: 236px;
+    /* Before the room beside the name grows. */
+    flex: 1000 0 32px;
+    max-width: 236px;
     height: 30px;
+    container-type: inline-size;
     border: 1px solid var(--pv-line-strong);
     border-radius: var(--pv-radius-sm);
     padding: 0 5px 0 10px;
@@ -270,6 +301,25 @@
     font-weight: 600;
   }
 
+  /* Short of room: without its shortcut, then the lens alone; its title has both. */
+  @container (max-width: 147px) {
+    .find kbd {
+      display: none;
+    }
+  }
+
+  @container (max-width: 59px) {
+    .find .label {
+      display: none;
+    }
+
+    /* In the middle, though the field has 5 px more room on its left. */
+    .find :global(svg) {
+      margin: 0 auto;
+      translate: -2.5px;
+    }
+  }
+
   .find:hover {
     border-color: var(--pv-accent);
     color: var(--pv-text);
@@ -281,7 +331,7 @@
 
   @media (max-width: 1250px) {
     .find {
-      width: 190px;
+      max-width: 190px;
     }
   }
 

@@ -39,7 +39,7 @@ await until(`!document.querySelector(".window")`);
 // The window bar.
 const brand = await page.run(`(() => { const img = document.querySelector(".home-header .brand img"); return { width: img?.width, src: img?.getAttribute("src"), name: document.querySelector(".home-header .brand .name")?.textContent }; })()`);
 check("the window bar's mark is small and still, with the name", brand.width === 22 && !brand.src.includes("anim") && brand.name === "Pensieve", JSON.stringify(brand));
-const field = await page.run(`({ label: document.querySelector(".home-header .find .label")?.textContent.trim(), keys: document.querySelector(".home-header .find kbd")?.textContent.trim() })`);
+const field = await page.run(`(() => { const drawn = (el) => (el?.getClientRects().length ? el.textContent.trim() : ""); return { label: drawn(document.querySelector(".home-header .find .label")), keys: drawn(document.querySelector(".home-header .find kbd")) }; })()`);
 check("the search is a field with its shortcut", field.label === "Išči po vsem" && field.keys === "Ctrl ⇧ F", JSON.stringify(field));
 
 // The large mark and the greeting.
