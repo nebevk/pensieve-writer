@@ -35,7 +35,7 @@ pub fn write_backup(
 
     let dir = Path::new(&folder);
     if !dir.is_dir() {
-        return Err("Choose a folder that exists. Put it inside Google Drive if you want it synced.".into());
+        return Err("Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox.".into());
     }
 
     let path = dir.join(&filename);

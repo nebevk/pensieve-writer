@@ -69,7 +69,7 @@ const expected = [
   ["Stran", ".paper"],
   ["Orodna vrstica", ".ribbon"],
   ["Spodnja vrstica", ".statusbar"],
-  ["Štirje pogledi", ".titlebar .tabs"],
+  ["Zavihki", ".titlebar .tabs"],
 ];
 const seenSteps = [];
 for (const [index, [title, selector]] of expected.entries()) {

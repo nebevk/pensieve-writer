@@ -9,7 +9,7 @@ let contents = "";
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (command: string, args: Record<string, string>) => {
     if (command === "write_backup") {
-      if (gone) throw "Choose a folder that exists. Put it inside Google Drive if you want it synced.";
+      if (gone) throw "Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox.";
       written.push(args.filename);
       contents = args.contents;
       inFolder.unshift({ path: `${args.folder}\\${args.filename}`, saved: args.filename.replace(/^pensieve-[^-]+-|\.json$/g, ""), bytes: args.contents.length });
@@ -68,7 +68,7 @@ describe("the backup of a project unchanged since its last", () => {
   it("fails when the folder can't be reached: a project that changed would fail as well", async () => {
     const { signature } = await writeBackup(FOLDER);
     gone = true;
-    await expect(writeBackup(FOLDER, () => signature)).rejects.toBe("Choose a folder that exists. Put it inside Google Drive if you want it synced.");
+    await expect(writeBackup(FOLDER, () => signature)).rejects.toBe("Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox.");
   });
 });
 

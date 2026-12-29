@@ -53,7 +53,7 @@ describe("the automatic backup", () => {
 
   it("after a failure, tries again in a quarter of an hour, not every minute, then hourly", async () => {
     const tries = vi.mocked(writeBackup);
-    tries.mockRejectedValue(new Error("Choose a folder that exists. Put it inside Google Drive if you want it synced."));
+    tries.mockRejectedValue(new Error("Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox."));
     let prefs = { backupFolder: "G:\\Moj Drive\\Pensieve", lastBackupAt: "", lastBackupError: "", backupSignatures: {} } as unknown as Prefs;
     const failures: string[] = [];
     const backup = new DriveBackup({
@@ -90,7 +90,7 @@ describe("the automatic backup", () => {
   it("one that goes on failing is said once, and again only after one worked, or for another reason (IMP-102)", async () => {
     const tries = vi.mocked(writeBackup);
     tries.mockReset();
-    tries.mockRejectedValue(new Error("Choose a folder that exists. Put it inside Google Drive if you want it synced."));
+    tries.mockRejectedValue(new Error("Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox."));
     let prefs = { backupFolder: "G:\\Moj Drive\\Pensieve", lastBackupAt: "", lastBackupError: "", backupSignatures: {} } as unknown as Prefs;
     const failures: string[] = [];
     const said: string[] = [];
@@ -109,7 +109,7 @@ describe("the automatic backup", () => {
       mended: (message) => void mended.push(message),
     });
     const again = () => backup.run(false).catch(() => undefined);
-    const GONE = "Backup failed. Choose a folder that exists. Put it inside Google Drive if you want it synced.";
+    const GONE = "Backup failed. Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox.";
     await again();
     await again();
     expect(failures).toEqual([GONE]);
@@ -151,7 +151,7 @@ describe("the automatic backup", () => {
     });
     const fails = async (project: string) => {
       open = project;
-      tries.mockRejectedValueOnce(new Error("Choose a folder that exists. Put it inside Google Drive if you want it synced."));
+      tries.mockRejectedValueOnce(new Error("Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox."));
       await backup.run(false).catch(() => undefined);
     };
     for (const project of ["ana", "ana", "bor", "ana", "bor"]) await fails(project);

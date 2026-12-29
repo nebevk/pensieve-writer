@@ -40,7 +40,7 @@ export function unzip(data: ArrayBuffer): ZipFiles {
       const packed = bytes.slice(start, start + size);
       if (method === 0) return packed;
       if (method === 8) return inflate(packed);
-      throw new Error("This zip file is packed in a way Pensieve can't read.");
+      throw new Error("This zip file is packed in a way that can't be read.");
     });
   }
   return files;

@@ -155,7 +155,7 @@ check(
 await press(".window button", "Back up now");
 check(
   "a backup into it fails, and the row still says what to look at",
-  await until(`!!document.querySelector(".window .said")`, 40) && (await page.run(`document.querySelectorAll(".window .problem").length`)) === 1 && (await page.run(`${BACKUPS_ROW}.includes("check that Drive is running")`)),
+  await until(`!!document.querySelector(".window .said")`, 40) && (await page.run(`document.querySelectorAll(".window .problem").length`)) === 1 && (await page.run(`${BACKUPS_ROW}.includes("check that its program is running")`)),
   await page.run(BACKUPS_ROW),
 );
 await page.run(`(window.__PV_HARNESS__.folderGone = false, true)`);

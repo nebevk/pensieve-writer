@@ -427,7 +427,7 @@
       case "write_backup": {
         // backup.rs write_backup: the backup as a file in her folder; what was written is in __PV_HARNESS__.backups.
         // folderGone stands for a folder that can't be reached: Google Drive isn't running.
-        if (window.__PV_HARNESS__.folderGone) throw "Choose a folder that exists. Put it inside Google Drive if you want it synced.";
+        if (window.__PV_HARNESS__.folderGone) throw "Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox.";
         const folder = String(args.folder).replace(/[\\/]+$/, "");
         addFolder(folder);
         const path = `${folder}\\${args.filename}`;

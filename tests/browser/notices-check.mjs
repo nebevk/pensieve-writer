@@ -161,7 +161,7 @@ check("and the window bar still says Saved, as her text is", (await page.run(BAR
 await page.run(`(window.__PV_HARNESS__.failQuery = "", true)`);
 
 // ---- A backup that fails as she leaves a project: said whole, once, and never as "Not saved".
-const GONE = "Backup failed. Choose a folder that exists. Put it inside Google Drive if you want it synced.";
+const GONE = "Backup failed. Choose a folder that exists. To have it synced, choose one in Google Drive, OneDrive or Dropbox.";
 await page.run(`(window.__PV_HARNESS__.folderGone = true)`);
 await page.click(".sidebar-head .add");
 await choose("New project");
