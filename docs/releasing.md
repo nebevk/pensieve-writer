@@ -60,6 +60,10 @@ its `.sig` and `latest.json` in the repository `nebevk/hushed-tales`, which its 
 Nothing is committed or tagged here, and master stays where it is. `release/hushed/v<version>/notes.md`, written
 before, becomes the release's text. Without `--publish` it builds and signs only.
 
+Check the edition before the Pensieve release it is built from (after its tag a fix needs a new version):
+`npm run test:browser -- --hushed`. English comes first in all it says on GitHub, Slovenian after it (owner,
+29 December): the `--notes` line, `notes.md` and that repository's README.
+
 ## The signing key
 
 Every update is signed, and Pensieve installs only updates signed with this key. It lives outside the

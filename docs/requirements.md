@@ -168,7 +168,7 @@ Coziness is the top product priority, within the performance budget in Section 5
 | ID | Requirement | Pri | Status |
 |----|-------------|-----|--------|
 | ST-1 | The manuscript's font and size in points (12 to start with), lines 1.5 apart, paragraphs flush left with a little space between them, and the page's width | S | Done |
-| ST-2 | The interface in Slovenian or English. Pensieve starts in Slovenian, Hushed Tales in the language Windows shows, when that is Slovenian, else in English; the welcome's first step offers both (ST-9; owner, 29 December) | S | Done |
+| ST-2 | The interface in Slovenian or English. Pensieve starts in Slovenian and Hushed Tales in English, whatever Windows speaks; the welcome's first step offers both (ST-9; owner, 29 December). A copy already in use keeps its language | S | Done |
 | ST-3 | A daily word goal and the chapter's goal in the Goals list beside the page; the words written today on Home and in the floating bar. No streak | C | Done |
 | ST-4 | A list of the shortcuts (Settings → Shortcuts, Ctrl+/), every one there is and tried in the app, in four groups: on the page, finding, anywhere, and the library, chapters and lists. Each key is drawn as it is printed. The numbered list's Ctrl+Shift+7 is left out: on a Slovenian keyboard that is Ctrl+/, which opens the list and leaves the page as it was (14 October) | C | Done |
 | ST-5 | Tutorial tips the first time she reaches Home, Write, Notes and Book, each pointing at what it is about, with "Ne prikazuj več namigov" to stop them; Settings → General turns them on and off and shows them again | S | Done |
@@ -273,11 +273,13 @@ Coziness is the top product priority, within the performance budget in Section 5
 The owner's decisions that shaped the app, newest first. Each replaced what the original plan or the
 design system said.
 
-- **29 Dec:** What Hushed Tales still had of Pensieve's goes (IMP-121): it starts in Windows' language and lets a
-  friend choose in the welcome, as Pensieve does too; its texts on backups name OneDrive and Dropbox beside Google
-  Drive; the long test book is only Pensieve's; and Settings says whose the sounds and fonts are and where to report
-  a problem. The typewriter's sound, a community pack for personal use only, gives way to one that may be shared,
-  chosen by the owner by ear: an old typewriter in Savannah (radio aporee, public domain; AT-9).
+- **29 Dec:** English comes first in Hushed Tales, with Slovenian beside it: a first start is in English, whatever
+  Windows speaks, the welcome offers both languages, as Pensieve's does too, and its pages on GitHub lead with
+  English (IMP-29, ST-2).
+- **29 Dec:** What Hushed Tales still had of Pensieve's goes (IMP-121): its texts on backups name OneDrive and Dropbox
+  beside Google Drive; the long test book is only Pensieve's; and Settings says whose the sounds and fonts are and
+  where to report a problem. The typewriter's sound, a community pack for personal use only, gives way to one that
+  may be shared, chosen by the owner by ear: an old typewriter in Savannah (radio aporee, public domain; AT-9).
 - **28 Dec:** Settings has five sections and the shortcuts, not seven sections, by what she would look for (ST-11).
   Ambience and Language are gone: the sounds are with the writing, Gentle mode is under Appearance, and what is only
   the open writing's, with its project's dictionary, has a section of its own, This writing.

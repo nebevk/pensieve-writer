@@ -1,8 +1,9 @@
 // Hushed Tales, the version for the owner's friends (IMP-29), as its own build shows it: its name in the welcome, the
 // window's title, Home and the ribbon; a greeting without a name; its library in Documents\Hushed Tales; and not a
 // word of Pensieve in anything it says, on Home, in Write or in any of Settings' sections, in Slovenian or English. A
-// first start speaks Windows' language, Slovenian or English, its first project too; Settings names whose the sounds
-// and fonts are, takes her to where a problem is reported, and has no long test book (IMP-121).
+// first start is in English, on a Slovenian Windows too, its first project with it; Slovenian chosen in the welcome
+// turns both. Settings → General is on one screen, names whose the sounds and fonts are, takes her to where a problem
+// is reported, and has no long test book (IMP-121).
 // Usage: node edition-hushed-check.mjs [port], or through run.mjs --hushed, which builds it.
 import { connect, sleep } from "./cdp.mjs";
 
@@ -18,7 +19,7 @@ const check = (name, ok, detail = "") => {
 };
 const until = async (expression, tries = 60) => {
   for (let attempt = 0; attempt < tries; attempt += 1) {
-    if (await page.run(expression)) return true;
+    if ((await page.run(expression)) === true) return true;
     await sleep(150);
   }
   return false;
@@ -51,6 +52,28 @@ async function settingsSections() {
   return { count: sections.length, said, library };
 }
 
+/** Settings → General: on one screen, whose the sounds and fonts are, where a problem is reported, no long test book. */
+async function generalSays(language, words) {
+  await page.click(".gear");
+  await until(`!!document.querySelector(".window nav")`);
+  await page.clickText(".window nav button", words.section);
+  await sleep(250);
+  const below = await page.run(`(() => { const pane = document.querySelector(".window .pane"); return pane.scrollHeight - pane.clientHeight; })()`);
+  check(`General is on one screen (${language})`, below <= 0, `${below} px below`);
+  await page.clickText(".window .link", words.credits);
+  await sleep(150);
+  const general = await page.run(`document.querySelector(".window .pane").innerText`);
+  check(`Settings names whose the sounds and fonts are (${language})`, /mechvibes\.com/.test(general) && /CC BY 4\.0/.test(general) && /Musopen/.test(general) && /Hanken Grotesk/.test(general));
+  check(`and has no long test book (${language})`, general.includes(words.examples) && !words.longBook.test(general), general.match(words.longBook)?.[0] ?? "");
+  await page.shoot(`${shots}hushed-general-${language}.png`);
+  await page.clickText(".window .link", words.report);
+  await sleep(150);
+  const opened = await page.run(`window.__PV_HARNESS__.links.at(-1) ?? ""`);
+  check(`a problem is reported on Hushed Tales' page (${language})`, opened === "https://github.com/nebevk/hushed-tales/issues/new", opened);
+  await page.key("Escape", "Escape", 27);
+  await until(`!document.querySelector(".window")`);
+}
+
 /** Nothing kept from before, on a Windows that speaks `language`. */
 async function firstStart(language) {
   const userAgent = await page.run(`navigator.userAgent`);
@@ -64,19 +87,32 @@ async function firstStart(language) {
 const WELCOME = `document.querySelector(".welcome h2")?.textContent.trim() ?? ""`;
 const ON = `document.querySelector(".welcome .languages [aria-checked=true]")?.textContent.trim() ?? ""`;
 
-// A German Windows: in English, the first project too.
-await firstStart("de-DE");
-check("a first start on a German Windows is in English", (await page.run(WELCOME)) === "Welcome to Hushed Tales" && (await page.run(ON)) === "English", await page.run(WELCOME));
-check("its first project too", await page.run(`/Untitled/i.test(document.querySelector(".home .continue").innerText) && !/Brez naslova|Dobrodošli/i.test(document.querySelector(".home").innerText)`), await page.run(`document.querySelector(".home .continue").innerText.replace(/\\s+/g, " ")`));
+/** The welcome's words: Hushed Tales', and never Pensieve's. */
+const welcomeIsOurs = async (language) => {
+  const text = await page.run(`document.querySelector(".welcome")?.closest(".window").innerText ?? ""`);
+  check(`the welcome is Hushed Tales', and doesn't say Pensieve (${language})`, text.includes("Hushed Tales") && !/Pensiev/.test(text), text.slice(0, 120).replace(/\s+/g, " "));
+};
+const HOME = `document.querySelector(".home").innerText.replace(/\\s+/g, " ")`;
+const PROJECTS = `(JSON.parse(localStorage.getItem("pensieve-prefs") ?? "{}").knownProjects ?? []).map((item) => item.path + " | " + item.title)`;
 
-// A Slovenian one: in Slovenian.
+// A first start on a Slovenian Windows: in English all the same, the first project too.
 await firstStart("sl-SI");
-check("on a Slovenian Windows it is in Slovenian", (await page.run(ON)) === "Slovenščina" && (await page.run(WELCOME)).startsWith("Dobrodošli"), await page.run(WELCOME));
 check("a first start opens the welcome", await until(`!!document.querySelector(".welcome")`, 40));
-const welcome = await page.run(`(() => { const win = document.querySelector(".welcome").closest(".window"); return { title: win.querySelector("header")?.innerText.trim() ?? "", text: win.innerText }; })()`);
-check("the welcome is Hushed Tales', and doesn't say Pensieve", welcome.text.includes("Hushed Tales") && !/Pensiev/.test(welcome.text), welcome.text.slice(0, 120).replace(/\s+/g, " "));
+check("in English, though Windows is in Slovenian", (await page.run(`navigator.language`)) === "sl-SI" && (await page.run(WELCOME)) === "Welcome to Hushed Tales" && (await page.run(ON)) === "English", `${await page.run(`navigator.language`)}: ${await page.run(WELCOME)}`);
+check("its page too, for the screen reader and the spelling", (await page.run(`document.documentElement.lang`)) === "en", await page.run(`document.documentElement.lang`));
+check("its first project too", (await page.run(`/Untitled/i.test(${HOME}) && !/Brez naslova|Dobrodošli|Moj prvi/i.test(${HOME})`)) && /\\My first project\\pensieve\.db \| My first project$/.test((await page.run(PROJECTS)).join("; ")), (await page.run(PROJECTS)).join("; "));
+await welcomeIsOurs("en");
+await page.shoot(`${shots}hushed-welcome-en.png`);
+
+// Slovenian chosen there: the welcome at once, then the first project, its folder, its pages and their spelling.
+await page.run(`[...document.querySelectorAll(".welcome .languages button")].find((el) => el.textContent.trim() === "Slovenščina").click(), true`);
+check("Slovenian chosen there, the welcome speaks it at once", (await until(`(${WELCOME}).startsWith("Dobrodošli")`, 20)) && (await page.run(ON)) === "Slovenščina", await page.run(WELCOME));
+check("and so does the page, for the screen reader and the spelling", (await page.run(`document.documentElement.lang`)) === "sl", await page.run(`document.documentElement.lang`));
+await welcomeIsOurs("sl");
 await press("Preskoči");
 await until(`!document.querySelector(".welcome")`);
+check("and the first project turns to it, its folder too, once", (await until(`${PROJECTS}[0]?.endsWith("Moj prvi projekt")`, 40)) && (await page.run(PROJECTS)).length === 1 && /\\Moj prvi projekt\\pensieve\.db \| Moj prvi projekt$/.test((await page.run(PROJECTS))[0]), (await page.run(PROJECTS)).join("; "));
+check("Home shows it in Slovenian", await until(`/Brez naslova/i.test(${HOME}) && !/Untitled|My first project/i.test(${HOME})`, 20), await page.run(HOME));
 await page.run(`(() => { const prefs = JSON.parse(localStorage.getItem("pensieve-prefs") ?? "{}"); localStorage.setItem("pensieve-prefs", JSON.stringify({ ...prefs, tips: false })); return true; })()`);
 await page.open(`http://127.0.0.1:${port}/`, 1500);
 await until(`!!document.querySelector(".home .continue")`);
@@ -92,29 +128,14 @@ let settings = await settingsSections();
 check("no section of Settings says Pensieve (sl)", settings.count >= 6 && settings.said.length === 0, settings.said.join(" | "));
 check("the library is in Documents\\Hushed Tales", /\\Documents\\Hushed Tales$/.test(settings.library), settings.library);
 
-// Settings → General: whose the sounds and fonts are, where a problem is reported, and no long test book.
-await page.click(".gear");
-await until(`!!document.querySelector(".window nav")`);
-await page.clickText(".window nav button", "Splošno");
-await sleep(250);
-const below = (await page.run(`(() => { const pane = document.querySelector(".window .pane"); return pane.scrollHeight - pane.clientHeight; })()`));
-check("General is on one screen", below <= 0, `${below} px below`);
-await page.clickText(".window .link", "Čigavi so zvoki in pisave");
-await sleep(150);
-const general = await page.run(`document.querySelector(".window .pane").innerText`);
-check("Settings names whose the sounds and fonts are", /mechvibes\.com/.test(general) && /CC BY 4\.0/.test(general) && /Musopen/.test(general) && /Hanken Grotesk/.test(general));
-check("and has no long test book", /Primeri knjig/.test(general) && !/testn/i.test(general), general.match(/.*testn.*/i)?.[0] ?? "");
-await page.shoot(`${shots}hushed-general-sl.png`);
-await page.clickText(".window .link", "Prijavi težavo");
-await sleep(150);
-check("a problem is reported on Hushed Tales' page", (await page.run(`window.__PV_HARNESS__.links.join(" ")`)) === "https://github.com/nebevk/hushed-tales/issues/new", await page.run(`window.__PV_HARNESS__.links.join(" ")`));
-await page.key("Escape", "Escape", 27);
-await until(`!document.querySelector(".window")`);
+await generalSays("sl", { section: "Splošno", credits: "Čigavi so zvoki in pisave", examples: "Primeri knjig", longBook: /testn/i, report: "Prijavi težavo" });
 
 // Write, with the ribbon's group named after the app.
 await page.clickText(".home button", "Nadaljuj s pisanjem");
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 await sleep(800);
+const firstPage = await page.run(`(() => { const pm = document.querySelector(".paper .ProseMirror"); return { lang: pm?.getAttribute("lang") ?? "", text: (pm?.innerText ?? "").replace(/\\s+/g, " ") }; })()`);
+check("its first page is in Slovenian, and spelled as Slovenian", firstPage.lang === "sl" && /^Dobrodošli/.test(firstPage.text) && !/Welcome|This page/.test(firstPage.text), `${firstPage.lang}: ${firstPage.text.slice(0, 80)}`);
 check("the ribbon names Hushed Tales", (await page.run(`[...document.querySelectorAll(".ribbon .group > p")].map((p) => p.textContent.trim())`)).includes("Hushed Tales"));
 check("nothing in Write says Pensieve (sl)", (await page.run(PENSIEVE)) === "", await page.run(PENSIEVE));
 
@@ -130,6 +151,7 @@ await page.shoot(`${shots}hushed-home-en.png`);
 check("nothing on Home says Pensieve (en)", (await page.run(PENSIEVE)) === "", await page.run(PENSIEVE));
 settings = await settingsSections();
 check("no section of Settings says Pensieve (en)", settings.said.length === 0, settings.said.join(" | "));
+await generalSays("en", { section: "General", credits: "Sound and font credits", examples: "Example books", longBook: /long test book/i, report: "Report a problem" });
 await page.clickText(".home button", "Continue writing");
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 await sleep(800);

@@ -1,15 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { firstLanguage, named } from "./edition";
 import { translate, uiKeys } from "./i18n";
 
 describe("the language of a first start (IMP-121)", () => {
-  it("is Slovenian in Pensieve, whatever Windows speaks", () => {
-    expect(["sl-SI", "en-US", "de-DE", ""].map((windows) => firstLanguage("pensieve", windows))).toEqual(["sl", "sl", "sl", "sl"]);
+  it("is Slovenian in Pensieve and English in Hushed Tales", () => {
+    expect(firstLanguage("pensieve")).toBe("sl");
+    expect(firstLanguage("hushed")).toBe("en");
   });
 
-  it("is Windows' in Hushed Tales when that is Slovenian, and English for any other", () => {
-    expect(["sl-SI", "sl", "SL-si"].map((windows) => firstLanguage("hushed", windows))).toEqual(["sl", "sl", "sl"]);
-    expect(["en-US", "de-DE", "hr-HR", "sk-SK", "slx", ""].map((windows) => firstLanguage("hushed", windows))).toEqual(["en", "en", "en", "en", "en", "en"]);
+  it("is never Windows' own", () => {
+    for (const windows of ["sl-SI", "en-US", "de-DE"]) {
+      vi.stubGlobal("navigator", { language: windows, languages: [windows] });
+      expect([firstLanguage("pensieve"), firstLanguage("hushed")], windows).toEqual(["sl", "en"]);
+    }
+    vi.unstubAllGlobals();
   });
 });
 

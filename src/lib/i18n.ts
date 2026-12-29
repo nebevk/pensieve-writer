@@ -439,7 +439,7 @@ const en = {
   resetExampleBooks: "Reset example books",
   resetSampleQuestion:
     "Reset to the original state? The writings there now go to Deleted, where you can put them back; an earlier version of the first writing keeps the notes and to-dos. Your own projects don't change.",
-  credits: "Whose the sounds and fonts are",
+  credits: "Sound and font credits",
   creditKeys: "Keyboard sounds from Mechvibes (mechvibes.com), cut to single keys and evened out in loudness; CC BY 4.0 (creativecommons.org/licenses/by/4.0)",
   creditPiano: "Erik Satie, Gymnopédie No. 1, played by Robin Alciatore, with thanks to Musopen (musopen.org)",
   creditFonts: "Fonts",
