@@ -55,8 +55,8 @@ export function firstChapters(writingId: string, split: boolean, title: string, 
 
 /**
  * The first writing of a new library in the language chosen in the welcome, when it was made in the other one, before
- * she could choose (IMP-121): its title, its pages and its spelling. Null when it isn't, word for word, as it was made:
- * nothing of hers is ever changed.
+ * she could choose (IMP-121): its title, its pages and its spelling. Null when these aren't, to the last mark, as they
+ * were made (a footnote or a comment has no words on the page): nothing of hers is ever changed.
  */
 export function firstWritingIn(writing: Writing, language: UiLanguage): Writing | null {
   const before: UiLanguage = language === "sl" ? "en" : "sl";
@@ -67,7 +67,12 @@ export function firstWritingIn(writing: Writing, language: UiLanguage): Writing 
     writing.language === before &&
     writing.title === translate(before, "untitled") &&
     chapters.length === made.length &&
-    chapters.every((chapter, index) => chapter.title === made[index].title && chapter.plainText === made[index].plainText);
+    chapters.every(
+      (chapter, index) =>
+        chapter.title === made[index].title &&
+        chapter.plainText === made[index].plainText &&
+        JSON.stringify(chapter.contentJson) === JSON.stringify(made[index].contentJson),
+    );
   if (!untouched) return null;
   const title = translate(language, "untitled");
   const told = firstChapters(writing.id, true, title, language);

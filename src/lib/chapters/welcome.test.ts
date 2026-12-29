@@ -37,6 +37,16 @@ describe("the first writing, its language chosen after it was made (IMP-121)", (
     expect(firstWritingIn({ ...first, chapters: [{ ...welcome, plainText: `${welcome.plainText} Moje.` }, next] }, "en")).toBeNull();
     expect(firstWritingIn({ ...first, chapters: [welcome] }, "en")).toBeNull();
   });
+
+  it("stays as it is with only a footnote on the empty page, or a comment on the welcome page", () => {
+    const first = made("en", "Untitled");
+    const [welcome, next] = first.chapters;
+    const footnote = { type: "doc", content: [{ type: "paragraph", content: [{ type: "footnote", attrs: { text: "Žarek" } }] }] };
+    const comment = JSON.parse(JSON.stringify(welcome.contentJson).replace('"type":"text"', '"type":"text","marks":[{"type":"comment","attrs":{"id":"c"}}]'));
+    expect(firstWritingIn(first, "sl")).not.toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [welcome, { ...next, contentJson: footnote }] }, "sl")).toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [{ ...welcome, contentJson: comment }, next] }, "sl")).toBeNull();
+  });
 });
 
 describe("a new writing's first chapters", () => {
