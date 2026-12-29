@@ -87,7 +87,8 @@ await enter();
 await sleep(300);
 const split = await lines();
 check("Enter mid-title makes the rest the first line of text", split[0] === "H2:Wel" && split[1] === "P:come", split.join(" | "));
-check("without starting a chapter", JSON.stringify(await names()) === JSON.stringify(before), JSON.stringify(await names()));
+// By their number: the list soon calls the chapter by its shorter title, "Wel".
+check("without starting a chapter", (await names()).length === before.length, JSON.stringify(await names()));
 await page.key("z", "KeyZ", 90, 2);
 await sleep(300);
 check("Undo puts the title back whole", (await lines())[0] === "H2:Welcome", (await lines()).join(" | "));
