@@ -1,7 +1,8 @@
 // Checks the welcome (owner, 13 October), as a new user meets it at 1366 × 768: three steps over Home the
 // first time Pensieve opens, each with the owner's picture for the look on now; the last picks the look,
 // which changes at once; then the tips. It isn't shown again, nor to someone whose settings are kept from
-// before. Usage: node welcome-check.mjs [port]
+// before. The first step offers both languages, and the first project, made before she could choose, follows the one
+// chosen (IMP-121). Usage: node welcome-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 
 const port = Number(process.argv[2] ?? 4176);
@@ -32,6 +33,7 @@ const shown = () =>
       drawn: !!art && art.complete && art.naturalWidth > 0,
       buttons: [...win.querySelectorAll("footer button")].map((el) => el.textContent.trim()),
       dot: [...win.querySelectorAll(".dots span")].findIndex((el) => el.classList.contains("on")),
+      languages: [...win.querySelectorAll(".languages button")].map((el) => (el.getAttribute("aria-checked") === "true" ? "*" : "") + el.textContent.trim()).join(" "),
       looks: [...win.querySelectorAll(".looks button")].map((el) => (el.getAttribute("aria-checked") === "true" ? "*" : "") + el.textContent.trim()),
       inside: (() => { const box = win.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth; })(),
     };
@@ -52,6 +54,7 @@ check(
   info?.heading === "Dobrodošli v Pensieve" && info.art === "/art/onboarding/onboarding-1-daylight.svg" && info.drawn && info.dot === 0 && JSON.stringify(info.buttons) === JSON.stringify(["Preskoči", "Naprej"]) && info.inside,
   JSON.stringify(info),
 );
+check("with both languages to choose from, Slovenian on", info?.languages === "English *Slovenščina", info?.languages);
 check("the tips wait while it is open", !(await page.run(`!!document.querySelector(".tip")`)));
 await page.shoot(`${shots}welcome-1.png`);
 
@@ -90,6 +93,7 @@ await press("Začni pisati");
 check("Začni pisati closes it", await until(`!document.querySelector(".welcome")`, 20));
 check("then the tips, beginning with Home", await until(`document.querySelector(".tip h2")?.textContent.trim() === "To je domača stran"`, 40), await page.run(`document.querySelector(".tip h2")?.textContent ?? ""`));
 const after = await saved();
+check("the first project stays in Slovenian", await page.run(`/Brez naslova/i.test(document.querySelector(".home").innerText) && !/Untitled/i.test(document.querySelector(".home").innerText)`));
 check("the look and the welcome are kept", after.theme === "moonlit" && after.welcomed === true, JSON.stringify({ theme: after.theme, welcomed: after.welcomed }));
 await page.open(`http://127.0.0.1:${port}/`, 500);
 await until(`!!document.querySelector(".home .continue")`);
@@ -109,6 +113,33 @@ await page.open(`http://127.0.0.1:${port}/`, 500);
 await until(`!!document.querySelector(".home .continue")`);
 await sleep(1500);
 check("settings kept from before mean she knows Pensieve: no welcome", !(await page.run(`!!document.querySelector(".welcome")`)));
+
+// English chosen in the first step, on a first start that began in Slovenian: at once in the welcome, then in the first
+// project too, its title, pages and folder.
+await page.run(`window.__PV_HARNESS__?.forget?.(), localStorage.clear(), true`);
+await page.open(`http://127.0.0.1:${port}/`, 500);
+await until(`!!document.querySelector(".welcome")`, 40);
+await page.run(`[...document.querySelectorAll(".welcome .languages button")].find((el) => el.textContent.trim() === "English").click(), true`);
+await until(`document.querySelector(".welcome h2")?.textContent.trim() === "Welcome to Pensieve"`, 20);
+info = await shown();
+check("English chosen: the welcome speaks it at once", info?.heading === "Welcome to Pensieve" && info.languages === "*English Slovenščina" && info.dot === 0 && JSON.stringify(info.buttons) === JSON.stringify(["Skip", "Next"]), JSON.stringify(info));
+check("and so does the page, for the screen reader", (await page.run(`document.documentElement.lang`)) === "en");
+await page.shoot(`${shots}welcome-language.png`);
+await press("Skip");
+await until(`!document.querySelector(".welcome")`, 20);
+const known = () => page.run(`JSON.parse(localStorage.getItem("pensieve-prefs") ?? "{}").knownProjects ?? []`);
+check("the first project's folder is named in English", await until(`JSON.parse(localStorage.getItem("pensieve-prefs") ?? "{}").knownProjects?.[0]?.path.endsWith("My first project\\\\pensieve.db")`, 40), JSON.stringify((await known()).map((item) => [item.path, item.title])));
+check("under one name, once", (await known()).length === 1 && (await known())[0].title === "My first project", JSON.stringify(await known()));
+check("Home shows it in English", await until(`/Untitled/i.test(document.querySelector(".home .continue").innerText) && !/Brez naslova|Dobrodošli/i.test(document.querySelector(".home").innerText)`, 20), await page.run(`document.querySelector(".home .continue").innerText.replace(/\\s+/g, " ")`));
+const counted = await saved();
+check("no words count as written today", counted.dayStartWords > 0 && counted.dayStartWords === counted.knownProjects[0].summary.words, JSON.stringify([counted.dayStartWords, counted.knownProjects[0].summary.words]));
+await page.clickText(".home button", "Continue writing");
+await until(`!!document.querySelector(".paper .ProseMirror")`);
+await sleep(800);
+const words = await page.run(`document.querySelector(".paper .ProseMirror").innerText`);
+check("its first page is in English", /This page is only here for the first sitting/.test(words) && !/Ta stran/.test(words), words.slice(0, 90));
+const beside = await page.run(`document.querySelector(".sidebar").innerText.replace(/\\s+/g, " ")`);
+check("and its chapters beside it", /Welcome/.test(beside) && /Chapter 1/.test(beside) && !/Dobrodošli|Poglavje/.test(beside), beside);
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);

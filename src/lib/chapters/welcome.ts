@@ -1,4 +1,4 @@
-import { createChapter, type Chapter, type DocumentJson } from "$lib/model";
+import { createChapter, type Chapter, type DocumentJson, type Writing } from "$lib/model";
 import { translate, type UiLanguage } from "$lib/i18n";
 
 export function welcomePlain(canDelete = true, language: UiLanguage = "en"): string {
@@ -51,6 +51,32 @@ export function firstChapters(writingId: string, split: boolean, title: string, 
     plainText: welcomePlain(split, language),
   };
   return split ? [welcome, createChapter(writingId, chapterTitle(language, 1), 1, now)] : [welcome];
+}
+
+/**
+ * The first writing of a new library in the language chosen in the welcome, when it was made in the other one, before
+ * she could choose (IMP-121): its title, its pages and its spelling. Null when it isn't, word for word, as it was made:
+ * nothing of hers is ever changed.
+ */
+export function firstWritingIn(writing: Writing, language: UiLanguage): Writing | null {
+  const before: UiLanguage = language === "sl" ? "en" : "sl";
+  const made = firstChapters(writing.id, true, translate(before, "untitled"), before);
+  const chapters = [...writing.chapters].sort((a, b) => a.position - b.position);
+  const untouched =
+    writing.split &&
+    writing.language === before &&
+    writing.title === translate(before, "untitled") &&
+    chapters.length === made.length &&
+    chapters.every((chapter, index) => chapter.title === made[index].title && chapter.plainText === made[index].plainText);
+  if (!untouched) return null;
+  const title = translate(language, "untitled");
+  const told = firstChapters(writing.id, true, title, language);
+  return {
+    ...writing,
+    title,
+    language,
+    chapters: chapters.map((chapter, index) => ({ ...chapter, title: told[index].title, contentJson: told[index].contentJson, plainText: told[index].plainText })),
+  };
 }
 
 /** What a new writing starts with: one empty chapter, or one empty page titled with the writing's title. */

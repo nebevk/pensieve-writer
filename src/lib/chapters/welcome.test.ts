@@ -1,5 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { chapterTitle, firstChapters, newWritingChapters } from "./welcome";
+import type { Writing } from "$lib/model";
+import { chapterTitle, firstChapters, firstWritingIn, newWritingChapters } from "./welcome";
+
+describe("the first writing, its language chosen after it was made (IMP-121)", () => {
+  const made = (language: "en" | "sl", title: string): Writing => ({
+    id: "w",
+    title,
+    language,
+    split: true,
+    wordGoal: 0,
+    createdAt: "2026-12-29T10:00:00.000Z",
+    updatedAt: "2026-12-29T10:00:00.000Z",
+    chapters: firstChapters("w", true, title, language),
+  });
+
+  it("is told in the other language, its chapters the same ones", () => {
+    const before = made("sl", "Brez naslova");
+    const after = firstWritingIn(before, "en");
+    expect(after).toMatchObject({ id: "w", title: "Untitled", language: "en" });
+    expect(after?.chapters.map((chapter) => chapter.title)).toEqual(["Welcome", "Chapter 1"]);
+    expect(after?.chapters.map((chapter) => chapter.id)).toEqual(before.chapters.map((chapter) => chapter.id));
+    expect(after?.chapters[0].plainText).toContain("Delete this page");
+    expect(JSON.stringify(after?.chapters[0].contentJson)).toContain("Delete this page");
+    // And back again, as it was.
+    const back = after && firstWritingIn(after, "sl");
+    expect(back?.chapters.map((chapter) => chapter.plainText)).toEqual(before.chapters.map((chapter) => chapter.plainText));
+  });
+
+  it("stays as it is once anything in it is hers, or when it speaks that language already", () => {
+    const first = made("sl", "Brez naslova");
+    const [welcome, next] = first.chapters;
+    expect(firstWritingIn(first, "sl")).toBeNull();
+    expect(firstWritingIn({ ...first, title: "Svetilnik" }, "en")).toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [welcome, { ...next, plainText: "Žarek" }] }, "en")).toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [welcome, { ...next, title: "Uvod" }] }, "en")).toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [{ ...welcome, plainText: `${welcome.plainText} Moje.` }, next] }, "en")).toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [welcome] }, "en")).toBeNull();
+  });
+});
 
 describe("a new writing's first chapters", () => {
   it("opens the first writing in chapters on the welcome page, with an empty chapter after it", () => {

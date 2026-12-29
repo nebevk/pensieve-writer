@@ -1,7 +1,7 @@
 <script lang="ts">
   import BrandMark from "$lib/editor/BrandMark.svelte";
   import { APP_NAME } from "$lib/edition";
-  import type { UiKey } from "$lib/i18n";
+  import type { UiKey, UiLanguage } from "$lib/i18n";
   import type { ThemeName } from "$lib/prefs";
   import { t } from "$lib/ui.svelte";
   import Modal from "./Modal.svelte";
@@ -10,6 +10,8 @@
     theme,
     appearance,
     onTheme,
+    language,
+    onLanguage,
     onDone,
   }: {
     /** The look she has chosen, which the last step marks. */
@@ -17,6 +19,9 @@
     /** The look on now, which the pictures follow. */
     appearance: Exclude<ThemeName, "sunset">;
     onTheme: (theme: ThemeName) => void;
+    /** The interface's language, chosen in the first step (IMP-121). */
+    language: UiLanguage;
+    onLanguage: (language: UiLanguage) => void;
     /** Closed, skipped or finished: it isn't shown again. */
     onDone: () => void;
   } = $props();
@@ -26,6 +31,11 @@
     { title: "welcomeHeading", text: "welcomeText" },
     { title: "welcomeWritingTitle", text: "welcomeWritingText" },
     { title: "welcomeLookTitle", text: "welcomeLookText" },
+  ];
+  // Each by its own name, so it is found in whichever language the welcome speaks.
+  const LANGUAGES: [UiLanguage, string][] = [
+    ["en", "English"],
+    ["sl", "Slovenščina"],
   ];
   const LOOKS: [Exclude<ThemeName, "sunset">, UiKey][] = [
     ["daylight", "themeDaylight"],
@@ -49,6 +59,14 @@
       <h2>{t(STEPS[step].title)}</h2>
       <p>{t(STEPS[step].text)}</p>
     </div>
+    {#if step === 0}
+      <!-- The menus' language, and the first project's (IMP-121). -->
+      <div class="languages" role="radiogroup" aria-label={t("interfaceLanguage")}>
+        {#each LANGUAGES as [id, name] (id)}
+          <button type="button" role="radio" lang={id} aria-checked={language === id} class:on={language === id} onclick={() => onLanguage(id)}>{name}</button>
+        {/each}
+      </div>
+    {/if}
     {#if last}
       <div class="looks" role="radiogroup" aria-label={t("welcomeLookTitle")}>
         {#each LOOKS as [look, name] (look)}
@@ -118,6 +136,21 @@
     line-height: 1.5;
   }
 
+  .languages {
+    display: flex;
+    gap: 8px;
+    padding: 0 28px 20px;
+  }
+
+  .languages button {
+    padding: 6px 14px;
+    border: 1px solid var(--pv-line);
+    border-radius: var(--pv-radius-sm);
+    background: var(--pv-field);
+    color: var(--pv-text);
+    font-size: var(--pv-text-md);
+  }
+
   .looks {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -138,10 +171,12 @@
     font-size: var(--pv-text-sm);
   }
 
+  .languages button:hover,
   .looks button:hover {
     background: var(--pv-selected);
   }
 
+  .languages button.on,
   .looks button.on {
     border-color: var(--pv-accent-solid);
     box-shadow: 0 0 0 1px var(--pv-accent-solid);

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { named } from "./edition";
+import { firstLanguage, named } from "./edition";
 import { translate, uiKeys } from "./i18n";
+
+describe("the language of a first start (IMP-121)", () => {
+  it("is Slovenian in Pensieve, whatever Windows speaks", () => {
+    expect(["sl-SI", "en-US", "de-DE", ""].map((windows) => firstLanguage("pensieve", windows))).toEqual(["sl", "sl", "sl", "sl"]);
+  });
+
+  it("is Windows' in Hushed Tales when that is Slovenian, and English for any other", () => {
+    expect(["sl-SI", "sl", "SL-si"].map((windows) => firstLanguage("hushed", windows))).toEqual(["sl", "sl", "sl"]);
+    expect(["en-US", "de-DE", "hr-HR", "sk-SK", "slx", ""].map((windows) => firstLanguage("hushed", windows))).toEqual(["en", "en", "en", "en", "en", "en"]);
+  });
+});
 
 describe("the app's name in each edition (IMP-29)", () => {
   it("Pensieve's texts are as written", () => {

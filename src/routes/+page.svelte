@@ -42,14 +42,14 @@
   import ChapterPanel from "$lib/views/ChapterPanel.svelte";
   import { PAPER, SHEET_GAP, flushPrefs, loadPrefs, loadPrefsFile, manuscriptFamily, pageWidthValue, resolvedTheme, savePrefs, type Prefs } from "$lib/prefs";
   import { duplicateChapterIn, insertChapterAfter, patchChapter, removeChapter, renameChapterIn, reorderChapterList, setChapterText } from "$lib/chapters/mutate";
-  import { chapterTitle } from "$lib/chapters/welcome";
+  import { chapterTitle, firstWritingIn } from "$lib/chapters/welcome";
   import { applyPage, chapterBreak, composePage, heldHeading, isLeadLine, leadLines, opensChapter, readPage, startsPart, withoutBreaks } from "$lib/chapters/page";
   import { summarize, summarizeOutline, summarizeProject } from "$lib/chapters/progress";
   import { defaultLibraryFolder, firstProject, folderNameProblem, folderOf, isInside, parentFolder, prefsAfterMove, prefsWithoutProject, projectFiles, projectFolders, projectName, rebasePath, type LibraryActions, type LibraryEntry, type LibraryView } from "$lib/chapters/library";
   import { moveOpen, setOpen } from "$lib/chapters/treeState.svelte";
   import { notesInChapter } from "$lib/chapters/mentions";
   import { panelNotes, panelOrder } from "$lib/views/panelNotes";
-  import { isUntitled } from "$lib/i18n";
+  import { isUntitled, translate, type UiLanguage } from "$lib/i18n";
   import { locale, snapshotName, t, ui } from "$lib/ui.svelte";
   import { flushNoteSave, listNotes, saveNote, saveTask, watchNoteSaving, type Note, type NoteCategory, type Task } from "$lib/storage/organize";
   import { ideaNote, namesANote, noteFromComment, noteFromWords, todoFromComment } from "$lib/storage/fromComment";
@@ -1788,6 +1788,30 @@
     void refreshLibrary();
   }
 
+  /**
+   * The first project, made before its language was chosen in the welcome, in the language chosen (IMP-121): its
+   * writing's title and pages, then its folder's name. Only while both are as they were made.
+   */
+  async function firstProjectSpeaks(language: UiLanguage) {
+    let told = false;
+    await withEditorClosed(async () => {
+      const next = writing && firstWritingIn(writing, language);
+      if (!next) return;
+      const before = writingWords;
+      writing = next;
+      keepToday(before);
+      told = true;
+      autosave.schedule();
+      await autosave.flush();
+      await refreshShelf();
+      rememberProject();
+    });
+    const { path } = folderOf(session.path);
+    const madeAs = translate(language === "sl" ? "en" : "sl", "firstProjectName");
+    // A folder that can't be renamed keeps its name; it is only a name.
+    if (told && isInside(session.path, libraryRoot) && projectName(session.path) === madeAs) await libraryDisk.relocate(path, parentFolder(path), translate(language, "firstProjectName"));
+  }
+
   /** The library folder: the one she chose, or Documents\Pensieve (her home folder's when Documents is synced). */
   async function libraryFolderPath(): Promise<string> {
     const chosen = prefs.libraryFolder.trim();
@@ -2886,7 +2910,13 @@
       theme={prefs.theme}
       appearance={resolvedTheme(prefs.theme, new Date(clock))}
       onTheme={(theme) => (prefs = { ...prefs, theme })}
-      onDone={() => (prefs = { ...prefs, welcomed: true })}
+      language={prefs.uiLanguage}
+      onLanguage={(uiLanguage) => (prefs = { ...prefs, uiLanguage })}
+      onDone={() => {
+        prefs = { ...prefs, welcomed: true };
+        // A save that fails shows by the page, as any other, and is tried again.
+        void firstProjectSpeaks(prefs.uiLanguage).catch(() => undefined);
+      }}
     />
   {/if}
   {#if tourShown}

@@ -1,4 +1,5 @@
 import type { ProjectSummary } from "$lib/chapters/progress";
+import { firstLanguage } from "$lib/edition";
 import type { KeySoundStyle } from "$lib/keySounds";
 
 /** The looks, and "sunset": Daylight by day and Candlelit after dark ("Day and night"). "dusk" is the Sunset look. */
@@ -194,7 +195,7 @@ export const defaultPrefs = (): Prefs => ({
   pomodoroBreak: 5,
   writingDay: "",
   dayStartWords: 0,
-  uiLanguage: "sl",
+  uiLanguage: firstLanguage(),
   knownProjects: [],
   lastBackupAt: "",
   lastBackupError: "",
@@ -249,7 +250,7 @@ function fromStored(raw: string): Prefs {
     pomodoroFocus: minutes(rest.pomodoroFocus, 25, 5, 90),
     pomodoroBreak: minutes(rest.pomodoroBreak, 5, 1, 30),
     tipsSeen: Array.isArray(rest.tipsSeen) ? rest.tipsSeen.filter((place): place is string => typeof place === "string") : [],
-    uiLanguage: stored.uiLanguage === "en" ? "en" : "sl",
+    uiLanguage: stored.uiLanguage === "en" || stored.uiLanguage === "sl" ? stored.uiLanguage : firstLanguage(),
     panel,
     sidebarView: rest.sidebarView === "library" ? "library" : "chapters",
     outlineLayout: rest.outlineLayout === "list" ? "list" : "grid",

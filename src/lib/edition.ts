@@ -14,6 +14,17 @@ const NAMES: Record<Edition, string> = { pensieve: "Pensieve", hushed: "Hushed T
 /** The app's name, as the window, the texts and Word's styles give it. */
 export const APP_NAME = NAMES[EDITION];
 
+/** Where a problem is reported: Hushed Tales' own page, for friends; none in Pensieve, which is one person's. */
+export const PROBLEMS_PAGE = EDITION === "hushed" ? "https://github.com/nebevk/hushed-tales/issues/new" : "";
+
+/**
+ * The language a first start speaks, before one is chosen in the welcome (IMP-121): Slovenian in Pensieve, which is
+ * Eva's; in Hushed Tales the one Windows shows, when it is Slovenian, and English for any other.
+ */
+export function firstLanguage(edition: Edition = EDITION, windows: string = globalThis.navigator?.language ?? ""): UiLanguage {
+  return edition === "pensieve" || /^sl\b/i.test(windows) ? "sl" : "en";
+}
+
 /**
  * One of the interface's texts, written for Pensieve, in this edition's name. English takes the name's possessive as
  * it ends; Slovenian, where Pensieve takes an ending ("zunaj Pensieva"), names the app in a phrase that keeps the name
