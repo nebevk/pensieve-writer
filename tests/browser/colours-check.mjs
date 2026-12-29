@@ -30,6 +30,8 @@ const painted = () =>
 await page.open(`http://127.0.0.1:${port}/`, 1500);
 await page.run(`localStorage.clear(), localStorage.setItem("pensieve-prefs", JSON.stringify({ uiLanguage: "en" })), true`);
 await page.open(`http://127.0.0.1:${port}/`, 500);
+// Home can take longer than that on a busy computer; clicked before it is there, the page never opens.
+await until(`!!document.querySelector(".home .continue .go")`);
 await page.clickText(".home button", "Continue writing");
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 await sleep(800);

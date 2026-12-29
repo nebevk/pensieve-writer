@@ -61,8 +61,9 @@ const text = () => page.run(`document.querySelector(".paper .ProseMirror").inner
 await page.open(`http://127.0.0.1:${port}/`, 1500);
 await page.run(`window.__PV_HARNESS__?.forget?.(), localStorage.clear(), localStorage.setItem("pensieve-prefs", JSON.stringify({ uiLanguage: "en", theme: "daylight" })), true`);
 await page.open(`http://127.0.0.1:${port}/`, 500);
-await until(`!!document.querySelector(".home .continue")`);
-await page.mouse(".home .continue .go", "");
+// The button itself, not its place: Home may still be settling, and a click where it was a moment ago misses it.
+await until(`!!document.querySelector(".home .continue .go")`);
+await page.click(".home .continue .go");
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 await sleep(1200);
 
