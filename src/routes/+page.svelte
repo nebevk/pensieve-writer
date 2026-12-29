@@ -2975,6 +2975,7 @@
       examplesAdded={sampleNames.some((name) => name !== "long-test-book")}
       projectTitle={shelf?.title ?? ""}
       wordCopyName={wordCopy.fileName(writing)}
+      onOpenLink={(href) => void openLink(href)}
       onAddLongBook={() => void samples.addLongBook()}
       longBookAdded={sampleNames.includes("long-test-book")}
       onChooseWordFolder={() => void wordCopy.pickFolder()}

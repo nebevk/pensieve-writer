@@ -8,6 +8,8 @@
   import type { AmbienceName, ManuscriptFont, PageWidth, PaperMode, PaperSize, Prefs, ThemeName } from "$lib/prefs";
   import type { WritingLanguage } from "$lib/model";
   import type { UiKey } from "$lib/i18n";
+  import { CREDITS } from "$lib/credits";
+  import { EDITION, PROBLEMS_PAGE } from "$lib/edition";
   import type { KeySoundStyle } from "$lib/keySounds";
   import { ago, num, plural, size, t } from "$lib/ui.svelte";
   import { backupUsage, type BackupUsage } from "$lib/storage/backup";
@@ -53,6 +55,7 @@
     onAddExamples,
     examplesAdded = false,
     onAddLongBook,
+    onOpenLink,
     longBookAdded = false,
     libraryFolder = "",
     onChooseLibraryFolder,
@@ -113,6 +116,8 @@
     /** The example books are already there, so the button puts them back as they were written. */
     examplesAdded?: boolean;
     onAddLongBook: () => void;
+    /** A web page, in her browser. */
+    onOpenLink: (href: string) => void;
     longBookAdded?: boolean;
     /** Where projects live, each in its own folder. */
     libraryFolder?: string;
@@ -144,6 +149,7 @@
   let removeAsked = $state(false);
   // Resetting an example book puts what she wrote in it into Deleted, so it asks first (owner, 14 December).
   let resetAsked = $state<"examples" | "longBook" | null>(null);
+  let creditsShown = $state(false);
 
   // In the order of the list on the left.
   const sections: { id: SettingsSection; key: UiKey }[] = [
@@ -717,17 +723,19 @@
   </div>
 {/snippet}
 
-<!-- The long book times typing in a big one: at hand on her laptop, but a link, out of her way. -->
+<!-- The long book times typing in a big one: at hand on Eva's laptop, but a link, out of her way; friends have no use for it. -->
 {#snippet samples()}
   <div class="row">
     <span class="what">
       <span>{t("exampleBooks")}</span>
       <span class="note">{t("exampleBooksHint")}</span>
-      <span class="note"
-        >{t("longBookHint")} · <button type="button" class="link" onclick={() => (longBookAdded ? (resetAsked = "longBook") : onAddLongBook())}
-          >{longBookAdded ? t("resetLongBook") : t("addLongBook")}</button
-        ></span
-      >
+      {#if EDITION === "pensieve"}
+        <span class="note"
+          >{t("longBookHint")} · <button type="button" class="link" onclick={() => (longBookAdded ? (resetAsked = "longBook") : onAddLongBook())}
+            >{longBookAdded ? t("resetLongBook") : t("addLongBook")}</button
+          ></span
+        >
+      {/if}
     </span>
     <button type="button" class="action" onclick={() => (examplesAdded ? (resetAsked = "examples") : onAddExamples())}>
       {examplesAdded ? t("resetExampleBooks") : t("addExampleBooks")}
@@ -737,7 +745,8 @@
   {@render askReset("longBook", t("resetLongBook"), onAddLongBook)}
 {/snippet}
 
-<!-- Which Pensieve this is; a newer one also shows in the window bar by itself. -->
+<!-- Which Pensieve this is; a newer one also shows in the window bar by itself. With it, whose the sounds and fonts in
+  it are and, in Hushed Tales, where a problem is reported (IMP-121). -->
 {#snippet version()}
   <div class="row">
     <span class="what">
@@ -750,6 +759,22 @@
         <span class="note">{t("updateNone")}</span>
       {:else if updateCheck === "failed"}
         <span class="note">{t("updateCheckFailed", { message: updateCheckMessage })}</span>
+      {/if}
+      <span class="note">
+        {#if PROBLEMS_PAGE}
+          <button type="button" class="link" onclick={() => onOpenLink(PROBLEMS_PAGE)}>{t("problemReport")}</button> ·
+        {/if}
+        <button type="button" class="link" aria-expanded={creditsShown} onclick={() => (creditsShown = !creditsShown)}>{t("credits")}</button>
+      </span>
+      {#if PROBLEMS_PAGE}
+        <span class="note">{t("problemNote")}</span>
+      {/if}
+      {#if creditsShown}
+        <ul class="note credits">
+          {#each CREDITS as { what, whose, told } (what)}
+            <li>{what.map((key) => t(key)).join(", ")}: {told ? t(told) : whose}</li>
+          {/each}
+        </ul>
       {/if}
     </span>
     {#if updateVersion}
@@ -1319,6 +1344,16 @@
     color: var(--pv-text-subtle);
     font-size: var(--pv-text-sm);
     line-height: 1.45;
+  }
+
+  .credits {
+    margin: 2px 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .credits li + li {
+    margin-top: 3px;
   }
 
   /* A row with several buttons has them under its words. */
