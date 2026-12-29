@@ -92,7 +92,8 @@ export function keySound(event: KeyboardEvent, style: KeySoundStyle, volume: num
   if (output) output.gain.value = Math.min(1, Math.max(0, volume)) * CEILING;
   const source = target.createBufferSource();
   source.buffer = sounds.buffer;
-  // A typewriter has one key sound; a touch of play in its pitch keeps a run of them from sounding alike.
+  // Where a style has one key sound (none has now: the typewriter's eight take turns), a touch of play in its pitch
+  // keeps a run of them from sounding alike.
   if (kind === "key" && sounds.letters.length === 1) source.playbackRate.value = 0.96 + Math.random() * 0.08;
   source.connect(output ?? target.destination);
   source.start(0, slice[0], slice[1]);

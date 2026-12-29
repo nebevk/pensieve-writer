@@ -159,7 +159,7 @@ Coziness is the top product priority, within the performance budget in Section 5
 | AT-6 | Gentle mode: no sparks and no motion; Windows' "animations off" setting does the same. Sound and smooth typing keep their own switches | M | Done |
 | AT-7 | Harry Potter-flavoured labels (Nox for Zen, Remembrall for to-dos), off by default | C | Not started |
 | AT-8 | A pomodoro in the floating bar: a click starts the writing time with a clock's tick-tock, then a chime, a notice (ST-12) and a break, and a chime when the break ends; icons pause, restart and stop it; Zen shows its time; the lengths (25 and 5 minutes to start with) are in Settings → Writing & sound | S | Done |
-| AT-9 | Keystroke sounds, off to start with: a typewriter (with its carriage return and bell), a mechanical keyboard or a soft one, each recorded, with a sound for each key and a volume of up to half. Shortcuts and arrows stay quiet. The floating bar has a keyboard, lit while the keys sound, opening their kinds and volume (owner, 13 October) | C | Done |
+| AT-9 | Keystroke sounds, off to start with: a typewriter (eight strokes taking turns, with its carriage return and bell), a mechanical keyboard or a soft one, with a sound for each key; each recorded, free to share, and with a volume of up to half. Shortcuts and arrows stay quiet. The floating bar has a keyboard, lit while the keys sound, opening their kinds and volume (owner, 13 October) | C | Done |
 | AT-10 | Smooth typing (on to start with): the caret glides to where the next letter goes and blinks only once she pauses, and each letter inks in under a fading veil, as in Word; drawn over the page, never in the text | S | Done |
 | AT-11 | Vrt zgodb / Garden of stories (owner, 14 October; [garden-concept.md](garden-concept.md)): one tree grows out of the Pensieve basin as she writes, through eight stages, and each thing she does well leaves a keepsake around it (flowers for words, fireflies for writing days, books for chapters, birds for notes, butterflies for ideas, stones for to-dos, teacups for pomodoros). The Goals panel becomes the garden, her goals under it; Home's large mark shows her tree. Never a streak, nothing ever lost, nothing while she types; a little chime. Only words written in Pensieve count, never those brought in from Word | S | Not started: the art first |
 
@@ -276,7 +276,8 @@ design system said.
 - **29 Dec:** What Hushed Tales still had of Pensieve's goes (IMP-121): it starts in Windows' language and lets a
   friend choose in the welcome, as Pensieve does too; its texts on backups name OneDrive and Dropbox beside Google
   Drive; the long test book is only Pensieve's; and Settings says whose the sounds and fonts are and where to report
-  a problem. The typewriter's sound, a community pack for personal use only, gives way to one that may be shared.
+  a problem. The typewriter's sound, a community pack for personal use only, gives way to one that may be shared,
+  chosen by the owner by ear: an old typewriter in Savannah (radio aporee, public domain; AT-9).
 - **28 Dec:** Settings has five sections and the shortcuts, not seven sections, by what she would look for (ST-11).
   Ambience and Language are gone: the sounds are with the writing, Gentle mode is under Appearance, and what is only
   the open writing's, with its project's dictionary, has a section of its own, This writing.

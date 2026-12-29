@@ -6,6 +6,7 @@ import type { UiKey } from "./i18n";
  * it, is in static/keys and static/ambience (CREDITS.txt), the fonts' licence in static/fonts (OFL.txt).
  */
 export const CREDITS: { what: UiKey[]; whose?: string; told?: UiKey }[] = [
+  { what: ["keySoundsTypewriter"], whose: "jpilar20, radio aporee (aporee.org)" },
   { what: ["keySoundsMechanical", "keySoundsSoft"], told: "creditKeys" },
   { what: ["soundRain"], whose: "alas23/sala, radio aporee (aporee.org)" },
   { what: ["soundFireplace"], whose: "Piotrek Zyla, radio aporee (aporee.org)" },

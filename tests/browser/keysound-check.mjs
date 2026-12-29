@@ -1,9 +1,10 @@
 // Checks keystroke sounds (owner, 8 October), from the recordings the owner chose: off to start with;
 // Settings → Writing & sound offers a typewriter, a mechanical keyboard and a soft one, with their own volume.
-// On the typewriter, keys strike, space thumps, Backspace has its own sound and Enter returns the
+// On the typewriter, keys strike, its recorded strokes taking turns, space thumps, Backspace has its own sound and Enter returns the
 // carriage with its bell; on a keyboard each key has its own sound (č, š and ž too, where they sit on a
 // Slovenian keyboard). Shortcuts and arrows stay quiet, and typing is no slower with them on, the
 // processor slowed four times. Usage: node keysound-check.mjs
+import { readFileSync } from "node:fs";
 import { connect, sleep } from "./cdp.mjs";
 
 const port = Number(process.argv[2] ?? 4176);
@@ -81,8 +82,9 @@ await press("Backspace", "Backspace", 8);
 await press("Enter", "Enter", 13);
 await sleep(300);
 const typed = await plays();
-const sameKey = typed[0]?.at === typed[1]?.at;
-check("the typewriter: letters strike (one recording, č too)", typed.length === 5 && sameKey && typed[0].ms > 200 && typed[0].ms < 500, JSON.stringify(typed));
+const { keys } = JSON.parse(readFileSync(new URL("../../static/keys/typewriter/clips.json", import.meta.url), "utf8"));
+const stroke = (play) => Object.values(keys).some(([at, length]) => Math.round(at * 1000) === play?.at && Math.round(length * 1000) === play?.ms);
+check("the typewriter: letters strike, č too, one stroke after another", typed.length === 5 && stroke(typed[0]) && stroke(typed[1]) && typed[0].at !== typed[1].at, JSON.stringify(typed));
 check("space thumps, Backspace has its own sound, Enter returns the carriage with its bell", typed[2].at !== typed[0].at && typed[3].at !== typed[0].at && typed[3].at !== typed[2].at && typed[4].ms > 1000, JSON.stringify(typed.slice(2)));
 await reset();
 await press("ArrowLeft", "ArrowLeft", 37);

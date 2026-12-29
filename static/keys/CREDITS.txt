@@ -1,13 +1,17 @@
 Keystroke sounds in Pensieve
 
-Chosen by the owner on 8 October 2026 from Mechvibes sound packs. Only the keys Pensieve plays were cut from
-each pack, evened out in loudness, and saved back to back as one Ogg Opus file per style; clips.json says
-where each key's sound is.
+Chosen by the owner, the keyboards on 8 October 2026 and the typewriter on 29 December. Only the keys Pensieve
+plays were cut from each recording, evened out in loudness, and saved back to back as one Ogg Opus file per
+style; clips.json says where each key's sound is.
+
+typewriter/   "The Baxly pool lounge Typewriter", an old typewriter in Savannah, recorded by jpilar20, from
+              radio aporee ::: maps. Public Domain Mark 1.0.
+              https://archive.org/details/aporee_65525_75683
+              Eight keystrokes, which take turns, the space bar and backspace; for Enter its bell, the carriage
+              and a last stroke, from three places in the recording, laid together.
 
 mechanical/ and soft/ come with Mechvibes itself, whose repository licenses its packs under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/): Keyboard sounds from Mechvibes (https://mechvibes.com).
 
-typewriter/   Lincoln Typewriter (custom-sound-pack-1203000000091): keystroke, space, backspace, and the
-              carriage return with its bell for Enter.
 mechanical/   CherryMX Brown - ABS keycaps (sound-pack-1200000000005), a sound for each key.
 soft/         EG Oreo (sound-pack-1200000000010), a sound for each key.
