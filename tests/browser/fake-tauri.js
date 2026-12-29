@@ -123,8 +123,10 @@
     }
     for (const path of JSON.parse(localStorage.getItem("pv-folders") ?? "[]")) addFolder(path);
   }
+  // After `forget` a page still starting makes its first project all the same, but keeps no folder of it.
+  let forgotten = false;
   const keepFolders = () => {
-    if (window.__PV_KEEP__) localStorage.setItem("pv-folders", JSON.stringify([...folders.values()]));
+    if (window.__PV_KEEP__ && !forgotten) localStorage.setItem("pv-folders", JSON.stringify([...folders.values()]));
   };
   /** A file's bytes when it is already on the pretend disk (seeded, or kept from an earlier page), else null. */
   const bytesFor = (path) => {
@@ -173,6 +175,7 @@
   /** A clean disk for the next page load: nothing kept from this one. */
   window.__PV_HARNESS__.forget = () => {
     settingsLeft = true;
+    forgotten = true;
     dirty.clear();
     removeEventListener("pagehide", keepAll);
     removeEventListener("beforeunload", keepAll);

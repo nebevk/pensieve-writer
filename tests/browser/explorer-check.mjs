@@ -146,7 +146,8 @@ for (const name of ["L1", "L2", "L3", "L4", "L5"]) {
   await page.run(`(() => { const el = ${rowSel("folder", name)}; if (el?.getAttribute("aria-expanded") === "false") el.click(); return true; })()`);
   await sleep(150);
 }
-check("a project can't be dropped below the sixth folder", (await drag(rowSel("project", "Prvi roman"), rowSel("folder", "L6"))) === "refused");
+const tooDeep = await drag(rowSel("project", "Prvi roman"), rowSel("folder", "L6"));
+check("a project can't be dropped below the sixth folder", tooDeep === "refused", tooDeep);
 check("and the project's name in its file", JSON.stringify(await query(RENAMED, "SELECT title FROM shelf")) === '[["Prvi roman"]]', JSON.stringify(await query(RENAMED, "SELECT title FROM shelf")));
 
 // The folder holding the open project renamed: the project opens again where it went.

@@ -65,8 +65,11 @@ const closeWindow = async () => {
   await page.key("Escape", "Escape", 27);
   await until(`!document.querySelector(".window")`);
 };
+// With Ctrl+A, as she would: a selection made by a script just after the focus is one the editor, on a busy computer,
+// hasn't seen yet, and puts its own cursor back over.
 const wipe = async (words) => {
-  await page.run(`(() => { const editor = document.querySelector(".paper .ProseMirror"); editor.focus(); const range = document.createRange(); range.selectNodeContents(editor); getSelection().removeAllRanges(); getSelection().addRange(range); return true; })()`);
+  await page.run(`document.querySelector(".paper .ProseMirror").focus(), true`);
+  await page.key("a", "KeyA", 65, 2);
   await page.key("Delete", "Delete", 46);
   await page.type(words);
   await save();
@@ -75,6 +78,7 @@ const wipe = async (words) => {
 await page.open(`http://127.0.0.1:${port}/`, 1500);
 await page.run(`window.__PV_HARNESS__.forget(), localStorage.setItem("pensieve-prefs", JSON.stringify({ uiLanguage: "en" })), true`);
 await page.open(`http://127.0.0.1:${port}/`, 500);
+await until(`!!document.querySelector(".home .continue")`);
 await page.clickText(".home button", "Continue writing");
 await until(`!!document.querySelector(".paper .ProseMirror")`);
 await sleep(800);
@@ -215,6 +219,7 @@ await save();
 // Pensieve starts again: the same book.
 await page.run(`window.__PV_HARNESS__.keepAll(), true`);
 await page.open(`http://127.0.0.1:${port}/`, 1000);
+await until(`!!document.querySelector(".home .continue")`);
 await page.clickText(".home button", "Continue writing");
 await until(`(document.querySelector(".paper .ProseMirror")?.innerText ?? "").includes("žerjav")`);
 await sleep(800);

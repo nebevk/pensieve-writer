@@ -15,6 +15,7 @@ await page.harness();
 await page.open(`http://127.0.0.1:${port}/`, 1500);
 await page.run(`window.__PV_HARNESS__?.forget?.(), localStorage.setItem("pensieve-prefs", JSON.stringify({ uiLanguage: "sl" })), true`);
 await page.open(`http://127.0.0.1:${port}/`, 2500);
+for (let turn = 0; turn < 60 && !(await page.run(`!!document.querySelector(".home .continue .go")`)); turn += 1) await sleep(150);
 await page.mouse(".home .continue .go", "");
 await sleep(1500);
 const text = () => page.run(`document.querySelector(".paper .ProseMirror").textContent`);

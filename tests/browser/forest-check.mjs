@@ -31,6 +31,8 @@ await page.open(`http://127.0.0.1:${port}/`, 1500);
 await page.run(`window.__PV_HARNESS__.forget(), localStorage.setItem("pensieve-prefs", JSON.stringify({ uiLanguage: "sl", theme: "daylight", sidebarView: "library" })), true`);
 await page.open(`http://127.0.0.1:${port}/`, 2500);
 await until(`!!document.querySelector(".home .continue")`);
+// The mark is a picture, which comes later on a busy computer.
+await until(`!!document.querySelector(".home .hero .glow img")?.naturalWidth`);
 await sleep(600);
 
 // The switch: the five looks in the design's order; Forest chosen there is the page's look, and stays.
