@@ -13,5 +13,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // The first test in a file pays for reading in what it tests, the Word library or storage: past the usual 5 s
+    // on a computer just started, which stopped a release (30 December).
+    testTimeout: 30_000,
   },
 });
