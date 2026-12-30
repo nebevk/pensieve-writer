@@ -201,7 +201,10 @@ Coziness is the top product priority, within the performance budget in Section 5
 - **Install:** one small installer with no prerequisites to install by hand; updates as in ST-7. The
   installer speaks Slovenian on a Slovenian Windows and English otherwise, and shows Daylight's Basin mark on
   its first and last page. The app's Windows icon is the mark alone, filling its square as Windows' own icons
-  do, drawn at each size Windows shows (`scripts/brand-images.mjs`).
+  do, drawn at each size Windows shows (`scripts/brand-images.mjs`). Uninstalling never deletes a project, nor a
+  rescue copy (SV-14): the uninstaller's box, empty to start with, takes the settings and the copies of deleted
+  writings, and nothing else in Pensieve's own folder. A message says what of hers stays there, and where
+  (`src-tauri/installer/hooks.nsh`).
 - **Privacy:** everything stays on her computer; no telemetry and no account.
 - **Usability:** a Word user can write and format within minutes; every action can be found in the toolbar
   or a menu.
@@ -273,6 +276,10 @@ Coziness is the top product priority, within the performance budget in Section 5
 The owner's decisions that shaped the app, newest first. Each replaced what the original plan or the
 design system said.
 
+- **30 Dec:** The uninstaller never deletes a project (ARCH-43). Its box takes the settings and the copies of
+  deleted writings; a project in Pensieve's own folder (the library couldn't be written to, or it is from before the
+  library) stays there with any files beside it, and so do rescue copies of words that couldn't be saved, and the
+  uninstaller says so. Before, the box deleted the whole folder without a word about a project in it.
 - **29 Dec:** English comes first in Hushed Tales, with Slovenian beside it: a first start is in English, whatever
   Windows speaks, the welcome offers both languages, as Pensieve's does too, and its pages on GitHub lead with
   English (IMP-29, ST-2).
@@ -306,7 +313,7 @@ design system said.
   (ARCH-7) waits until timings on Eva's laptop show the whole book's save costs her something.
 - **16 Oct:** The Windows icon is the Basin mark alone, larger and without the tile, which shrank to a pale
   square on the taskbar. The installer comes in Slovenian and English and wears the mark; its uninstaller says
-  that deleting Pensieve's own folder takes the copies it keeps, not her projects.
+  that deleting Pensieve's own folder takes the copies it keeps, not her projects (changed on 30 December).
 - **15 Oct:** One Pensieve at a time: starting it again, while it sits minimised say, brings the open window
   back (Tauri's single-instance plugin, in installed builds). A save comes at least every 10 seconds while
   she types without a pause. An automatic backup that failed is tried again a quarter of an hour later, not

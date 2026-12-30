@@ -24,4 +24,6 @@ LangString webview2DownloadSuccess ${LANG_SLOVENIAN} "Zagonski program WebView2 
 LangString webview2Downloading ${LANG_SLOVENIAN} "Prenašanje zagonskega programa WebView2 …"
 LangString webview2InstallError ${LANG_SLOVENIAN} "Napaka: namestitev WebView2 ni uspela, koda $1"
 LangString webview2InstallSuccess ${LANG_SLOVENIAN} "WebView2 je nameščen"
-LangString deleteAppData ${LANG_SLOVENIAN} "Izbriši tudi mapo aplikacije Hushed Tales: nastavitve in kopije, ki jih hrani. Projekti v vaši knjižnici ostanejo."
+LangString deleteAppData ${LANG_SLOVENIAN} "Izbriši tudi nastavitve in kopije izbrisanih besedil. Vaši projekti ostanejo."
+LangString projectStays ${LANG_SLOVENIAN} "V mapi aplikacije Hushed Tales je projekt, zato ta mapa ostane:$\n$\n$APPDATA\${BUNDLEID}$\n$\nČe ste ga pozneje premaknili v knjižnico, je to le njegova stara kopija. Če ga niste, si zapišite pot, ker Windows to mapo skriva: ko Hushed Tales znova namestite, v knjižnici pod + izberite »Odpri drug projekt …« in pot vpišite."
+LangString wordsStay ${LANG_SLOVENIAN} "V mapi aplikacije Hushed Tales so besede, ki jih ni bilo mogoče shraniti v projekt, zato ta mapa ostane:$\n$\n$APPDATA\${BUNDLEID}$\n$\nČe Hushed Tales znova namestite, vam jih ponudi nazaj, ko odprete njihov projekt."

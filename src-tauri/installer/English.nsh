@@ -24,4 +24,6 @@ LangString webview2DownloadSuccess ${LANG_ENGLISH} "WebView2 bootstrapper downlo
 LangString webview2Downloading ${LANG_ENGLISH} "Downloading WebView2 bootstrapper..."
 LangString webview2InstallError ${LANG_ENGLISH} "Error: Installing WebView2 failed with exit code $1"
 LangString webview2InstallSuccess ${LANG_ENGLISH} "WebView2 installed successfully"
-LangString deleteAppData ${LANG_ENGLISH} "Also delete Pensieve's own folder: its settings and the copies it keeps. Projects in your library stay."
+LangString deleteAppData ${LANG_ENGLISH} "Also delete Pensieve's settings and its copies of deleted writings. Your projects stay."
+LangString projectStays ${LANG_ENGLISH} "There is a project in Pensieve's own folder, so that folder stays:$\n$\n$APPDATA\${BUNDLEID}$\n$\nIf you have moved it into the library since, this is only its old copy. If not, note the path, as Windows hides this folder: once Pensieve is installed again, choose “Open another project…” in the library, under +, and type the path in."
+LangString wordsStay ${LANG_ENGLISH} "Words that couldn't be saved to a project are in Pensieve's own folder, so that folder stays:$\n$\n$APPDATA\${BUNDLEID}$\n$\nInstall Pensieve again, and it offers them back when you open their project."
