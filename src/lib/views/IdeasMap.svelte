@@ -72,16 +72,19 @@
     const origin = at.get(id);
     if (!origin) return;
     picked = null;
-    const start = { x: event.clientX, y: event.clientY };
+    // Measured on the sheet, so an idea held while the wheel turns the map is under the pointer when it is let go.
+    const start = onSheet(event);
     let moved = false;
     const move = (next: PointerEvent) => {
-      const dx = next.clientX - start.x;
-      const dy = next.clientY - start.y;
-      if (!moved && Math.hypot(dx, dy) < 4) return;
+      // A press is told from a drag by the hand alone: the map may still be gliding under it.
+      if (!moved && Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) < 4) return;
       moved = true;
-      moving = { id, place: { x: Math.max(0, origin.x + dx), y: Math.max(0, origin.y + dy) } };
+      const here = onSheet(next);
+      moving = { id, place: { x: Math.max(0, origin.x + here.x - start.x), y: Math.max(0, origin.y + here.y - start.y) } };
     };
-    const up = () => {
+    const up = (last: PointerEvent) => {
+      // The wheel may have turned the map since the hand last moved.
+      if (moved) move(last);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       const done = moving;

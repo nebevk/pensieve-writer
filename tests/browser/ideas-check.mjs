@@ -1,7 +1,9 @@
 // Checks the Ideas tab (owner, 13 October): Home no longer has an Ideas box; the tab lists the project's
 // ideas as cards, newest first, with one open beside them to write in; New idea and Ctrl+Shift+N make one
 // there; [[links]] between ideas show both ways; search finds them; All projects adds every other project's
-// ideas, only to read, one opening in its own project; Open in Notes; delete asks first; all of it kept.
+// ideas, only to read, one opening in its own project; Open in Notes; delete asks first; all of it kept. With more
+// ideas than the window has room for, the cards scroll, whole, the open one in sight, and an idea opens with its name in
+// sight and keeps its buttons there however long it is (IMP-123).
 // Usage: node --experimental-websocket ideas-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 
@@ -76,6 +78,11 @@ await page.run(`[...document.querySelectorAll(".ideas-view .card")].find((card) 
 await sleep(300);
 check("and on the idea it goes from, with the count on its card", JSON.stringify(await linked()) === JSON.stringify(["→ Čarovnica"]) && (await page.run(`[...document.querySelectorAll(".ideas-view .card")].find((card) => card.querySelector(".title").textContent.trim() === "Stara hiša").querySelector(".links")?.textContent.trim()`)) === "· → 1", JSON.stringify(await linked()));
 await page.shoot(`${shots}ideas-tab.png`);
+await page.click(".ideas-view aside.idea .linked button");
+await until(`document.querySelector(".ideas-view aside.idea input.title")?.value === "Čarovnica"`, 20);
+await sleep(200);
+await page.key("Tab", "Tab", 9);
+check("a link at an idea's foot opens the other, and Tab goes on in it", (await openTitle()) === "Čarovnica" && (await page.run(`!!document.activeElement?.closest(".ideas-view aside.idea")`)), await page.run(`document.activeElement?.className || document.activeElement?.tagName`));
 
 // Search.
 await page.run(`(() => { const input = document.querySelector(".ideas-view .search input"); input.value = "mlin"; input.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
@@ -122,6 +129,88 @@ await until(`!!document.querySelector(".titlebar [role=tab]")`);
 await page.clickText(".titlebar [role=tab]", "Ideas");
 await until(`!!document.querySelector(".ideas-view .card")`);
 check("the ideas are kept", JSON.stringify(await cards()) === JSON.stringify(["Stara hiša"]), JSON.stringify(await cards()));
+
+// More ideas than there is room for, some of a few lines and the last two long, in a window as large as the app opens on the laptop.
+await page.send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 728, deviceScaleFactor: 1, mobile: false });
+const LINE = "Ob reki stoji stara hiša, ki je nihče več ne odklene. ";
+for (let made = 1; made <= 20; made += 1) {
+  await page.clickText(".ideas-view .new", "New idea");
+  await until(`document.querySelectorAll(".ideas-view .card").length === ${made + 1}`);
+  if (made > 18) await writeIdea(LINE.repeat(60).trim());
+  else if (made % 3 === 0) await writeIdea(LINE.repeat(4).trim());
+}
+// Whether something can be seen and pressed where it is: whole in the window, with nothing over it.
+const inReach = (element) =>
+  page.run(`(() => { const el = ${element}; if (!el) return false; const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`);
+const button = (words) => `[...document.querySelectorAll(".ideas-view aside.idea footer button")].find((el) => el.textContent.trim() === ${JSON.stringify(words)})`;
+const bars = () => page.run(`[".titlebar", ".ideas-view .bar"].map((sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top)).join()`);
+const cardAt = (index) => `[...document.querySelectorAll(".ideas-view .card")].at(${index})`;
+const OPEN = `document.querySelector(".ideas-view .card.open")`;
+const scrollCards = (to) => page.run(`(() => { const cards = document.querySelector(".ideas-view .cards"); cards.scrollTop = ${to}; return true; })()`);
+check("a long idea open beside many has its Delete and Open in Notes in the window", (await inReach(button("Delete"))) && (await inReach(button("Open in Notes"))));
+// Four lines at the most, the last ending in dots when there is more; fewer only when the idea has no more.
+const lines = await page.run(`[...document.querySelectorAll(".ideas-view .card .text")].map((el) => Math.round((10 * el.clientHeight) / Math.min(4 * parseFloat(getComputedStyle(el).lineHeight), el.scrollHeight)) / 10)`);
+check("the cards show their ideas' lines whole", lines.length === 9 && lines.every((share) => share === 1), JSON.stringify(lines));
+const barsBefore = await bars();
+const hidden = !(await inReach(cardAt(-1)));
+await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 200, y: 400, deltaX: 0, deltaY: 6000 });
+let reached = false;
+for (let attempt = 0; attempt < 20 && !reached; attempt += 1) {
+  reached = await inReach(cardAt(-1));
+  if (!reached) await sleep(150);
+}
+check("the wheel brings the oldest card into the window, the tabs and the bar staying where they were", hidden && reached && (await bars()) === barsBefore, `${hidden ? "out of sight at first" : "in sight at first"}, ${reached ? "reached" : "not reached"}, bars at ${barsBefore}, then ${await bars()}`);
+await page.shoot(`${shots}ideas-many.png`);
+// The other long idea, opened with this one read to its end (its paper scrolled, the keyboard elsewhere).
+await page.run(`(() => { document.activeElement?.blur(); const paper = document.querySelector(".ideas-view aside.idea .paper"); paper.scrollTop = paper.scrollHeight; return true; })()`);
+await sleep(200);
+await page.run(`${cardAt(1)}.click(), true`);
+await sleep(300);
+const paperAt = await page.run(`(() => { const paper = document.querySelector(".ideas-view aside.idea .paper"); return [Math.round(paper.scrollTop), paper.scrollHeight > 2 * paper.clientHeight]; })()`);
+check("another long idea opens at its top, its card in sight", paperAt[0] === 0 && paperAt[1] && (await inReach(`document.querySelector(".ideas-view aside.idea input.title")`)) && (await inReach(OPEN)), JSON.stringify(paperAt));
+// An idea open beside narrows the cards and moves them: the one pressed stays in sight all the same.
+await page.click(".ideas-view aside.idea .close");
+await scrollCards("(cards.scrollHeight - cards.clientHeight) / 2");
+await sleep(200);
+const low = await page.run(`(() => { const all = [...document.querySelectorAll(".ideas-view .card")].map((el) => el.getBoundingClientRect()).filter((r) => r.bottom <= innerHeight); const r = all.at(-1); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...low, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
+await until(`!!${OPEN}`, 10);
+await sleep(200);
+check("a card pressed low in the window stays in sight as its idea opens", await inReach(OPEN), JSON.stringify(low));
+await page.clickText(".ideas-view .switch button", "Map");
+await until(`!!document.querySelector(".ideas-view .map-card")`, 20);
+await page.clickText(".ideas-view .switch button", "Cards");
+await until(`!!${OPEN}`, 20);
+await sleep(200);
+check("and is in sight again when the cards come back after the map", await inReach(OPEN));
+await scrollCards("cards.scrollHeight");
+await page.clickText(".ideas-view .new", "New idea");
+await until(`document.activeElement?.matches(".ideas-view aside.idea input.title")`, 20);
+check("a new idea made from far down has its name under the keyboard and its card in sight", (await page.run(`document.activeElement?.matches(".ideas-view aside.idea input.title")`)) && (await page.run(`${cardAt(0)}.classList.contains("open")`)) && (await inReach(OPEN)));
+
+// From another project: these ideas are only to read, each opening at its top; one opened in its own project has its card
+// in sight there.
+const cardOf = (title) => `[...document.querySelectorAll(".ideas-view .card")].find((el) => el.querySelector(".title").textContent.trim() === ${JSON.stringify(title)})`;
+const inItsProject = async (title) => {
+  await page.clickText(".ideas-view .switch button", "All projects");
+  await until(`!!${cardOf(title)}`, 120);
+  await page.run(`${cardOf(title)}.click(), true`);
+  await page.clickText(".ideas-view aside.idea footer button", "Open in its project");
+  await until(`document.querySelector(".ideas-view aside.idea input.title")?.value === ${JSON.stringify(title)}`, 120);
+  await sleep(300);
+};
+await inItsProject("The ferryman");
+await page.clickText(".ideas-view .switch button", "All projects");
+await until(`!!${cardOf("Stara hiša")}`, 120);
+await page.run(`${cardAt(1)}.click(), true`);
+await sleep(300);
+const readTo = await page.run(`(() => { const paper = document.querySelector(".ideas-view aside.idea .paper"); paper.scrollTop = paper.scrollHeight; return Math.round(paper.scrollTop); })()`);
+await page.run(`${cardAt(2)}.click(), true`);
+await sleep(300);
+const nextAt = await page.run(`Math.round(document.querySelector(".ideas-view aside.idea .paper").scrollTop)`);
+check("another project's long idea opens at its top too", readTo > 0 && nextAt === 0, `the one before read to ${readTo}, this one at ${nextAt}`);
+await inItsProject("Stara hiša");
+check("an idea opened in its own project has its card in sight there", (await openTitle()) === "Stara hiša" && (await inReach(OPEN)));
 
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);

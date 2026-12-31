@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import Editor from "$lib/editor/Editor.svelte";
   import Icon from "$lib/editor/Icon.svelte";
   import type { DocumentJson } from "$lib/model";
@@ -119,6 +119,24 @@
     openKey = keyOf({ path: projectPath, id: openRequest.id });
     onOpenHandled?.();
   });
+
+  // An idea opened beside narrows the cards, which moves them; its own card stays in sight, a new one's too, and is
+  // brought into sight when the cards come back after the map. Once the page is drawn: an idea opened by a request has
+  // no open card yet when this runs.
+  $effect(() => {
+    if (openKey && layout === "cards") void tick().then(showOpenCard);
+  });
+
+  /** By hand, as after `scrollIntoView` Tab would go on from the card, not from the idea. */
+  function showOpenCard() {
+    const card = document.querySelector(".ideas-view .cards > .open");
+    const cards = card?.parentElement;
+    if (!card || !cards) return;
+    const at = card.getBoundingClientRect();
+    const room = cards.getBoundingClientRect();
+    const by = Math.min(0, at.top - room.top - 16) || Math.max(0, at.bottom - room.bottom + 16);
+    if (by) cards.scrollTop += by;
+  }
 
   /** Every project's ideas: the others are read the first time she asks, and kept while the tab is open. */
   async function showAll() {
@@ -332,9 +350,9 @@
     {#if openNote}
       {@const note = openNote}
       <aside class="idea" aria-label={note.title}>
-        <div class="paper">
-          <!-- Made afresh for each idea, so a new one's name takes the keyboard even with another open before. -->
-          {#key note.id}
+        <!-- Made afresh for each idea, so it opens at its top, and a new one's name takes the keyboard even with another open before. -->
+        {#key note.id}
+          <div class="paper">
             <div class="head">
               <input
                 class="title"
@@ -345,32 +363,32 @@
               />
               <button type="button" class="close" title={t("close")} aria-label={t("close")} onclick={() => (openKey = "")}><Icon name="x" /></button>
             </div>
-          {/key}
-          {#key `${note.id}:${pageTurn}`}
-            <Editor
-              docId={note.id}
-              initialContent={note.contentJson}
-              {language}
-              focusOnOpen={false}
-              onChange={(json: DocumentJson, text: string, id?: string) => update(id ?? note.id, { contentJson: json, plainText: text })}
-              onEditor={() => {}}
-              onActivity={() => {}}
-              noteLinkBrackets
-              onOpenNote={openLinked}
-            />
-          {/key}
-          {#if linksOut.length > 0 || linksIn.length > 0}
-            <div class="linked">
-              <p class="eyebrow">{t("ideaLinks")}</p>
-              {#each linksOut as other (other.id)}
-                <button type="button" title={t("ideaLeadsTo", { title: other.title })} onclick={() => openLinked({ id: other.id, title: other.title })}>→ {other.title}</button>
-              {/each}
-              {#each linksIn as other (other.id)}
-                <button type="button" title={t("ideaComesFrom", { title: other.title })} onclick={() => openLinked({ id: other.id, title: other.title })}>← {other.title}</button>
-              {/each}
-            </div>
-          {/if}
-        </div>
+            {#key `${note.id}:${pageTurn}`}
+              <Editor
+                docId={note.id}
+                initialContent={note.contentJson}
+                {language}
+                focusOnOpen={false}
+                onChange={(json: DocumentJson, text: string, id?: string) => update(id ?? note.id, { contentJson: json, plainText: text })}
+                onEditor={() => {}}
+                onActivity={() => {}}
+                noteLinkBrackets
+                onOpenNote={openLinked}
+              />
+            {/key}
+            {#if linksOut.length > 0 || linksIn.length > 0}
+              <div class="linked">
+                <p class="eyebrow">{t("ideaLinks")}</p>
+                {#each linksOut as other (other.id)}
+                  <button type="button" title={t("ideaLeadsTo", { title: other.title })} onclick={() => openLinked({ id: other.id, title: other.title })}>→ {other.title}</button>
+                {/each}
+                {#each linksIn as other (other.id)}
+                  <button type="button" title={t("ideaComesFrom", { title: other.title })} onclick={() => openLinked({ id: other.id, title: other.title })}>← {other.title}</button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/key}
         <footer>
           {#if confirmDelete}
             <p class="say">{t("deleteNoteQuestion", { title: note.title })}</p>
@@ -385,16 +403,18 @@
     {:else if openCard && !openCard.own}
       {@const card = openCard}
       <aside class="idea" aria-label={card.title}>
-        <div class="paper">
-          <div class="head">
-            <h2 class="title">{card.title || t("untitled")}</h2>
-            <button type="button" class="close" title={t("close")} aria-label={t("close")} onclick={() => (openKey = "")}><Icon name="x" /></button>
+        {#key openKey}
+          <div class="paper">
+            <div class="head">
+              <h2 class="title">{card.title || t("untitled")}</h2>
+              <button type="button" class="close" title={t("close")} aria-label={t("close")} onclick={() => (openKey = "")}><Icon name="x" /></button>
+            </div>
+            <p class="from">{card.project}</p>
+            {#each paragraphs(card.text) as line, index (index)}
+              <p class="line">{line}</p>
+            {/each}
           </div>
-          <p class="from">{card.project}</p>
-          {#each paragraphs(card.text) as line, index (index)}
-            <p class="line">{line}</p>
-          {/each}
-        </div>
+        {/key}
         <footer>
           <button type="button" class="primary" onclick={() => onOpenElsewhere(card)}>{t("openInItsProject")}</button>
         </footer>
@@ -405,10 +425,10 @@
 
 <style>
   .ideas-view {
-    flex: 1;
-    min-height: 0;
     display: flex;
     flex-direction: column;
+    height: 100%;
+    min-height: 0;
     color: var(--pv-text);
   }
 
@@ -550,9 +570,13 @@
     overflow: auto;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    /* Each row as tall as its fullest card; left to themselves they shrink before the cards scroll, and cut the lines. */
+    grid-auto-rows: max-content;
     align-content: start;
     gap: 16px;
     padding: 22px 28px 40px;
+    /* A card brought into sight stands clear of the edges. */
+    scroll-padding: 16px;
   }
 
   .card {

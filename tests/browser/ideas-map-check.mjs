@@ -2,7 +2,9 @@
 // she moves one, then each stays where it is; a press opens one; a line drawn from an idea's dot to another
 // links them with a [[link]] in the first one's text (the open idea's page shows it, and her next words keep
 // it); a picked line can be taken away; a double click makes an idea there; a search fades the rest; the
-// places are kept. Usage: node --experimental-websocket ideas-map-check.mjs [port]
+// places are kept; the map scrolls in the window, also with an idea held, and an idea open beside it has its buttons in
+// sight (IMP-123).
+// Usage: node --experimental-websocket ideas-map-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 
 const port = Number(process.argv[2] ?? 4176);
@@ -203,6 +205,42 @@ check(
   JSON.stringify(kept.map((card) => [card.title, card.left, card.top])),
 );
 check("and the links", (await lines()).length === 1);
+
+// The map is larger than the window: it scrolls by itself, and what is beside it stays.
+await press(await centreOf("Mlin"));
+const feet = () =>
+  page.run(`[...document.querySelectorAll(".ideas-view aside.idea footer button")].map((el) => { const r = el.getBoundingClientRect(); return el.textContent.trim() + (r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? "" : " (out of reach)"); }).join()`);
+check("an idea open beside the map has its Delete and Open in Notes in the window", (await feet()) === "Delete,Open in Notes", await feet());
+const barAt = () => page.run(`Math.round(document.querySelector(".ideas-view .bar").getBoundingClientRect().top)`);
+const barBefore = await barAt();
+await mouse("mouseWheel", 300, 500, { button: "none", clickCount: 0, deltaX: 0, deltaY: 3000 });
+const scrolled = await until(`(() => { const map = document.querySelector(".ideas-view .map"); return map.scrollTop > 0 && Math.ceil(map.scrollTop + map.clientHeight) >= map.scrollHeight; })()`, 20);
+check("the wheel scrolls the map to its foot, the bar staying where it was", scrolled && (await barAt()) === barBefore, `bar at ${barBefore}, then ${await barAt()}`);
+await page.run(`document.querySelector(".ideas-view .map").scrollTo(0, 0), true`);
+// An idea carried a little way, held still while the wheel turns the map, and let go there: it is under the pointer.
+const hold = await centreOf("Mlin");
+await mouse("mouseMoved", hold.x, hold.y, { button: "none" });
+await mouse("mousePressed", hold.x, hold.y, { buttons: 1 });
+await mouse("mouseMoved", hold.x - 40, hold.y - 10, { buttons: 1 });
+await mouse("mouseWheel", hold.x - 40, hold.y - 10, { buttons: 1, clickCount: 0, deltaX: 0, deltaY: 200 });
+await until(`document.querySelector(".ideas-view .map").scrollTop >= 200`, 20);
+await mouse("mouseReleased", hold.x - 40, hold.y - 10, { buttons: 0 });
+await sleep(300);
+const heldAt = await centreOf("Mlin");
+check("an idea held while the wheel turns the map is under the pointer when it is let go", Math.abs(heldAt.x - (hold.x - 40)) <= 1 && Math.abs(heldAt.y - (hold.y - 10)) <= 1, JSON.stringify({ pointer: [hold.x - 40, hold.y - 10], idea: [heldAt.x, heldAt.y] }));
+await page.run(`document.querySelector(".ideas-view .map").scrollTo(0, 0), true`);
+// The map may still be gliding from the wheel when an idea is pressed: that is a press all the same, not a drag.
+const houseThen = await cardOf("Stara hiša");
+const onHouse = await centreOf("Stara hiša");
+await mouse("mouseMoved", onHouse.x, onHouse.y, { button: "none" });
+await mouse("mousePressed", onHouse.x, onHouse.y, { buttons: 1 });
+await page.run(`document.querySelector(".ideas-view .map").scrollTo(0, 40), true`);
+await mouse("mouseMoved", onHouse.x + 1, onHouse.y, { buttons: 1 });
+await mouse("mouseReleased", onHouse.x + 1, onHouse.y, { buttons: 0 });
+await sleep(300);
+const houseNow = await cardOf("Stara hiša");
+check("an idea pressed while the map still moves opens, and stays in its place", (await openTitle()) === "Stara hiša" && houseNow.left === houseThen.left && houseNow.top === houseThen.top, JSON.stringify([await openTitle(), houseThen.top, houseNow.top]));
+await page.run(`document.querySelector(".ideas-view .map").scrollTo(0, 0), true`);
 await page.shoot(`${shots}ideas-map-kept.png`);
 await page.run(`document.documentElement.dataset.theme = "moonlit", true`);
 await page.shoot(`${shots}ideas-map-moonlit.png`);
