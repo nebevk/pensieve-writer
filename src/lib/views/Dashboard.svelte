@@ -390,8 +390,9 @@
         const back = cardMenu?.back;
         cardMenu = null;
         // Once the menu is gone, the card that opened it gets the keyboard back, unless the choice took it elsewhere.
+        // Home doesn't move for it, also when the card is partly out of sight.
         setTimeout(() => {
-          if (back?.isConnected && (document.activeElement === document.body || !document.activeElement)) back.focus();
+          if (back?.isConnected && (document.activeElement === document.body || !document.activeElement)) back.focus({ preventScroll: true });
         });
       }}
     />

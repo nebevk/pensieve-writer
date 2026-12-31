@@ -29,13 +29,14 @@
 
   onMount(async () => {
     left = x;
-    top = y;
+    top = Math.max(4, y);
     await tick();
     if (!menu) return;
-    // Kept inside the window, as a menu near its right or bottom edge opens the other way.
+    // Kept inside the window: near its right edge a menu moves left, near its foot it opens upwards, and one the keyboard
+    // opens on a row or a card whose foot is out of sight opens at the edge.
     const box = menu.getBoundingClientRect();
     if (left + box.width > window.innerWidth - 4) left = Math.max(4, window.innerWidth - box.width - 4);
-    if (top + box.height > window.innerHeight - 4) top = Math.max(4, y - box.height);
+    if (top + box.height > window.innerHeight - 4) top = Math.max(4, Math.min(y, window.innerHeight - 4) - box.height);
     choices()[0]?.focus();
   });
 
@@ -87,7 +88,10 @@
         aria-checked={item.checked}
         class:danger={item.danger}
         disabled={item.disabled}
-        onclick={() => choose(item)}
+        onclick={(event) => {
+          // The second click of a double one would answer the question that has just come under the pointer.
+          if (event.detail < 2) choose(item);
+        }}
       >
         <span class="tick" aria-hidden="true">{item.checked ? "✓" : ""}</span>
         <span class="label">{item.label}</span>

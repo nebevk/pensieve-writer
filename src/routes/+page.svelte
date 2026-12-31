@@ -3227,7 +3227,8 @@
     opacity: 0.6;
   }
 
-  .alt > :global(*) {
+  /* A view stands over the soft circles. Without weight of its own, so a card's menu on Home keeps its fixed place (IMP-124). */
+  :where(.alt) > :global(*) {
     position: relative;
     z-index: 1;
   }

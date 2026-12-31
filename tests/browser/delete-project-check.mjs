@@ -1,6 +1,7 @@
 // Checks HOME-15 on Home's library: a project of the library goes to the Recycle Bin once she said so (from
 // its menu or with Del), never the open one; one Windows won't move stays, and Home says why; a project kept
-// elsewhere only leaves the list, its file where it is. Then the question in Slovenian.
+// elsewhere only leaves the list, its file where it is. Then the question in Slovenian, and the same menu on
+// Home's cards, where the pointer is, with Home staying where it was (IMP-124).
 // Usage: node delete-project-check.mjs [port]
 import { connect, sleep } from "./cdp.mjs";
 
@@ -55,7 +56,7 @@ await page.clickText(".window button", "Add example books");
 await until(`document.body.innerText.includes("The example books are on Home.")`, 200);
 await page.key("Escape", "Escape", 27);
 await until(`!document.querySelector(".window")`);
-// Home's projects as the library's list (its cards have no menu).
+// Home's projects as the library's list; its cards come last.
 await page.run(`[...document.querySelectorAll(".home .right .switch button")].find((el) => el.textContent.includes("List")).click(), true`);
 await until(`!!(${rowSel("The Lantern series")}) && !!(${rowSel("Zgodbe ob reki")})`);
 await sleep(300);
@@ -154,11 +155,76 @@ const cardSel = (name) => `[...document.querySelectorAll(".home .grid .card.proj
 const cardMenuOn = (name) =>
   page.run(`(() => { const el = ${cardSel(name)}; if (!el) return false; const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 10 })); return true; })()`);
 await until(`!!(${cardSel("Zgodbe ob reki")}) && !!(${cardSel("Stari zapiski")})`);
+// Where Home's bar and its cards are, before any of their menus has opened.
+const homeAt = () => page.run(`[".home-header", ".home .grid"].map((sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top)).join()`);
+const homeBefore = await homeAt();
 await cardMenuOn("Zgodbe ob reki");
 const cardMenu = await menuItems();
 check("a project's card has the library's menu, from a right-click", JSON.stringify(cardMenu) === JSON.stringify(["Odpri", "Pokaži v Raziskovalcu", "Izbriši projekt [Del]"]), JSON.stringify(cardMenu));
 await choose("Pokaži v Raziskovalcu");
 check("Pokaži v Raziskovalcu shows its file there", await until(`(window.__PV_HARNESS__.revealed ?? []).some((path) => path.endsWith("\\\\Zgodbe ob reki\\\\pensieve.db"))`), JSON.stringify(await page.run(`window.__PV_HARNESS__.revealed`)));
+// A real right-click: the menu opens where the pointer is, or above it near the window's foot, and Home stays where it
+// was, its bar with the window's own buttons too, while the menu is open and once it is closed.
+const rightClick = async (name, foot) => {
+  const at = await page.run(`(() => { const el = ${cardSel(name)}; el.scrollIntoView({ block: "nearest" }); const r = el.getBoundingClientRect(); return { x: Math.round(r.left + 60), y: Math.round(${foot ? "Math.min(r.bottom, innerHeight) - 12" : "r.top + 30"}) }; })()`);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...at, button: type === "mouseMoved" ? "none" : "right", clickCount: 1 });
+  await until(`document.activeElement?.closest(".tree-menu") !== null`, 20);
+  return at;
+};
+const menuBox = () => page.run(`(() => { const r = document.querySelector(".tree-menu")?.getBoundingClientRect(); return r ? { x: Math.round(r.left), y: Math.round(r.top), foot: Math.round(r.bottom), room: innerHeight } : null; })()`);
+let pointer = await rightClick("Zgodbe ob reki", false);
+let box = await menuBox();
+check("a right-click opens a card's menu where the pointer is", box?.x === pointer.x && box.y === pointer.y && box.foot <= box.room, JSON.stringify({ pointer, box }));
+const homeDuring = await homeAt();
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".tree-menu")`, 10);
+await sleep(200);
+check("Home and its bar stay where they were, with the menu open and after it", homeDuring === homeBefore && (await homeAt()) === homeBefore, `${homeBefore}, then ${homeDuring}, then ${await homeAt()}`);
+await page.send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 600, deviceScaleFactor: 1, mobile: false });
+await sleep(300);
+pointer = await rightClick("Zgodbe ob reki", true);
+box = await menuBox();
+check("near the window's foot it opens above the pointer, whole in the window", box?.x === pointer.x && Math.abs(box.foot - pointer.y) <= 1 && box.y >= 0, JSON.stringify({ pointer, box }));
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".tree-menu")`, 10);
+// On a card the window's foot cuts in half Home stays too, once the menu is closed and the card has the keyboard back.
+await until(`document.activeElement === ${cardSel("Zgodbe ob reki")}`, 20);
+await page.run(`(() => { const el = ${cardSel("Zgodbe ob reki")}; const home = document.querySelector("section.home"); home.scrollTop += el.getBoundingClientRect().top + el.offsetHeight / 2 - innerHeight; return true; })()`);
+await sleep(200);
+const halfBefore = await homeAt();
+const half = await page.run(`(() => { const r = ${cardSel("Zgodbe ob reki")}.getBoundingClientRect(); return { x: Math.round(r.left + 60), y: Math.round(r.top + 30), foot: Math.round(r.bottom) }; })()`);
+for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: half.x, y: half.y, button: type === "mouseMoved" ? "none" : "right", clickCount: 1 });
+await until(`document.activeElement?.closest(".tree-menu") !== null`, 20);
+const halfDuring = await homeAt();
+await page.key("Escape", "Escape", 27);
+await until(`document.activeElement === ${cardSel("Zgodbe ob reki")}`, 20);
+await sleep(200);
+check("Home stays where it was with the menu of a card half out of the window too, and the card gets the keyboard back", half.foot > 600 && halfDuring === halfBefore && (await homeAt()) === halfBefore && (await page.run(`document.activeElement === ${cardSel("Zgodbe ob reki")}`)), `${halfBefore}, then ${halfDuring}, then ${await homeAt()}; its foot at ${half.foot} of 600`);
+// By the keyboard, on a card scrolled half out of the window: the question is whole in it, as Enter answers it.
+await page.run(`(() => { const el = ${cardSel("Zgodbe ob reki")}; el.focus(); const home = document.querySelector("section.home"); home.scrollTop += el.getBoundingClientRect().top + el.offsetHeight / 2 - innerHeight; return true; })()`);
+await sleep(200);
+const cardFoot = await page.run(`Math.round(${cardSel("Zgodbe ob reki")}.getBoundingClientRect().bottom)`);
+await page.key("Delete", "Delete", 46);
+await until(`!!document.querySelector(".tree-menu .question")`, 20);
+await sleep(100);
+box = await menuBox();
+check("Del on a card half out of the window asks where the question can be read", cardFoot > 600 && box?.y >= 0 && box.foot <= box.room, JSON.stringify({ cardFoot, box }));
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".tree-menu")`, 10);
+await page.send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+await sleep(300);
+// A double click on Delete: its second click doesn't answer the question that has just come under the pointer.
+await rightClick("Zgodbe ob reki", false);
+const onDelete = await page.run(`(() => { const r = [...document.querySelectorAll(".tree-menu button")].at(-1).getBoundingClientRect(); return { x: Math.round(r.left + 60), y: Math.round(r.top + r.height / 2) }; })()`);
+await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...onDelete, button: "none" });
+for (const clickCount of [1, 2]) {
+  for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...onDelete, button: "left", clickCount });
+  await sleep(150);
+}
+await sleep(300);
+check("a double click on Delete asks, and doesn't answer for her", (await question()).startsWith("Premaknem »Zgodbe ob reki«") && (await trashed()).length === 1 && (await page.run(`!!(${cardSel("Zgodbe ob reki")})`)), JSON.stringify(await trashed()));
+await page.key("Escape", "Escape", 27);
+await until(`!document.querySelector(".tree-menu")`, 10);
 await cardMenuOn("Moj prvi projekt");
 check("the open project's card has Delete, off", (await menuItems()).includes("(off) Izbriši projekt [Del]"), JSON.stringify(await menuItems()));
 await page.key("Escape", "Escape", 27);
