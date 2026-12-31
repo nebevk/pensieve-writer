@@ -241,7 +241,10 @@
     background-image: linear-gradient(to right, color-mix(in srgb, var(--pv-ink) 7%, transparent), transparent 28px);
   }
 
+  /* The page that isn't there, before page 1 or after the last: it keeps its side of the spine, but no height, or in a
+     narrow window an empty desk would stand above page 1 (IMP-125). */
   .blank {
+    height: 0;
     visibility: hidden;
   }
 

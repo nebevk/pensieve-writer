@@ -1,6 +1,7 @@
 // Checks the Book view as a printed book (owner, 8 October): facing pages with page 1 on the right, the
 // narrower margin at the spine, the text flowing from page to page without running past a page or
-// losing a word, each chapter opening a new page, running heads and page numbers, and the 5 × 8 in size.
+// losing a word, each chapter opening a new page, running heads and page numbers, and the 5 × 8 in size. In a
+// window too narrow for two pages side by side they stand one under the other, page 1 first (IMP-125).
 // Usage: node book-check.mjs
 import { connect, sleep } from "./cdp.mjs";
 import { dirname, join } from "node:path";
@@ -107,6 +108,28 @@ await sleep(300);
 book = await page.run(LAYOUT);
 check("its pages are 5 × 8 in, and nothing runs past them", book.pages.every((sheet) => sheet.width === mm(127) && sheet.height === mm(203.2) && sheet.overflow <= 1), `${book.pages.length} pages, ${book.pages[0].width} × ${book.pages[0].height}`);
 check("and no word is lost", book.pages.reduce((sum, sheet) => sum + words(sheet.text), 0) === words(written) + 2);
+
+// Where the pages stand: side by side, page 1 on the right and a last left page on the left; and in a window as wide as
+// the app opens, too narrow for two, one under the other, with no room left for the pages that aren't there.
+await page.run(`(() => { const select = document.querySelector(".book .bar select"); select.value = "a5"; select.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
+await sleep(300);
+await until(`!!document.querySelector(".book[data-laid-out]")`);
+const STANDING = `(() => {
+  const view = document.querySelector(".book");
+  view.scrollTop = 0;
+  const bar = view.querySelector(".bar").getBoundingClientRect().bottom;
+  const pages = [...view.querySelectorAll(".page:not(.blank)")].map((sheet) => { const r = sheet.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top - bar), bottom: Math.round(r.bottom - bar) }; });
+  return { pages, after: Math.round(view.getBoundingClientRect().top + view.scrollHeight - bar - pages.at(-1).bottom) };
+})()`;
+const wide = await page.run(STANDING);
+const [one, two, three] = wide.pages;
+check("with room for two, page 1 is on the right at the top, over page 3, and page 2 on the left beside it, as a last left page is", one.top < 20 && one.left === three.left && two.left === one.left - mm(148) && two.top === three.top && two.top > one.bottom && wide.pages.at(-1).left === (wide.pages.length % 2 ? one : two).left, JSON.stringify(wide.pages.slice(0, 3)));
+await page.send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 728, deviceScaleFactor: 1, mobile: false });
+await sleep(300);
+const narrow = await page.run(STANDING);
+check("with room for one, page 1 is at the top, and each page under the one before", narrow.pages[0].top < 20 && narrow.pages.every((sheet, index) => sheet.left === narrow.pages[0].left && (index === 0 || (sheet.top >= narrow.pages[index - 1].bottom && sheet.top - narrow.pages[index - 1].bottom < 60))), JSON.stringify(narrow.pages.slice(0, 3)));
+check("and nothing but the margin after the last page", narrow.after >= 0 && narrow.after < 80, `${narrow.after} px`);
+await page.shoot(join(shots, "book-a5-narrow.png"), { x: 0, y: 0, width: 1100, height: 728 });
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 page.close();
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
