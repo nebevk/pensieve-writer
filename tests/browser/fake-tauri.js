@@ -154,7 +154,8 @@
   window.__PV_HARNESS__.stacks = [];
   const dirty = new Set();
   const keepAll = () => {
-    for (const path of dirty) keep(path);
+    // A file that a check has taken off the pretend disk meanwhile isn't there to keep.
+    for (const path of dirty) if (books.has(path)) keep(path);
     dirty.clear();
   };
   window.__PV_HARNESS__.keepAll = keepAll;
