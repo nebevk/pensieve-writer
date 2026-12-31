@@ -123,7 +123,7 @@ rest, by what it touches; "read" means seen in the code only, not tried.
 | **IMP-104** Continue writing on a missing project | It says the project isn't there, but still opens Write, on another project (read) | Open | P2 |
 | **IMP-105** Small targets and the keyboard | Many buttons are 18 to 22 px (settings, language, the tree's +); a delete question starts on Delete; the arrows don't move within a set of choices; some windows, and a notice closed with Enter on its ✕, lose the keyboard when what had it goes; in Windows' contrast themes nothing marks what is chosen, as colour and shadow alone do (read) | Open | P3 |
 | **IMP-106** Mixed signals | SL/EN means the interface on Home and the text's language elsewhere; "Odprta opravila" shows finished ones too; the theme is chosen in three places; one switch is drawn two ways, about ten times over; Notes has Windows' blue checkboxes; "ODPRTO" runs into a long title on Home | Open | P3 |
-| **IMP-107** Room at 1366×768 | Book never shows a whole page; the first window is 800 px high, taller than her screen, so at a first start the welcome's Next can be behind the taskbar (Enter presses it, as it has the keyboard; `preventOverflow` beside `center` in both Tauri configurations would cut the window to the screen; read, not tried); in a narrow window the bar under the page is wider than the page, and the selection bar can land on it. The page stays bright in the dark themes, in Zen too: on purpose, but ask Eva | Open | P3 |
+| **IMP-107** Room at 1366×768 | Book never shows a whole page; with Windows at 125 % on such a screen the window, never under 800×600, is 26 px taller than there is room for (reckoned); in a narrow window the bar under the page is wider than the page, and the selection bar can land on it. The page stays bright in the dark themes, in Zen too: on purpose, but ask Eva | Open | P3 |
 | **IMP-108** Slovenian number forms | `pomodoroHint`, `pomodoroBreakNow`, `wordsToday` and `writingsAdded` are wrong for some numbers | Open | P3 |
 | **IMP-109** Small ones | What went wrong in Notes, Ideas and To-dos, and at Home's foot, stays said there once saving works again; Svelte reports `state_unsafe_mutation` in the selection bar; Move to…'s list can leave the screen; the tip on the views describes how it used to be | Open | P3 |
 | **IMP-114** The language of words selected | SL/EN in the window bar shows the chapter's language also when words of the other one are selected, though WIN-3 has it show theirs; and what she types right after such words takes their language | Open | P3 |
@@ -182,7 +182,7 @@ itself. Most worth doing once on Eva's laptop, with the installed release:
    the welcome page. With the welcome open, drag the window by Home's bar, double-click the bar, and use its
    three buttons.
 3. **Speed:** IMP-10 above.
-4. **The window bar:** WIN-1 above.
+4. **The window:** it opens whole, its foot above the taskbar (IMP-107); and WIN-1 above.
 5. **Close and start again** with the long test book open: Home appears, and Continue writing opens the
    chapter straight away.
 6. **Earlier versions:** restore the open chapter (the page shows the older text and keeps it after typing),

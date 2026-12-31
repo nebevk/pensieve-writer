@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import hushedApp from "../../src-tauri/tauri.hushed.conf.json";
+import pensieveApp from "../../src-tauri/tauri.conf.json";
 import { firstLanguage, named } from "./edition";
 import { translate, uiKeys } from "./i18n";
 
@@ -14,6 +16,14 @@ describe("the language of a first start (IMP-121)", () => {
       expect([firstLanguage("pensieve"), firstLanguage("hushed")], windows).toEqual(["sl", "en"]);
     }
     vi.unstubAllGlobals();
+  });
+});
+
+describe("the window of each edition", () => {
+  // Tauri takes Hushed Tales' list of windows whole, in place of Pensieve's, so what is set in one is set in both.
+  it("is the same but for its title, and no larger than the screen has room for (IMP-107)", () => {
+    expect(hushedApp.app.windows).toEqual(pensieveApp.app.windows.map((window) => ({ ...window, title: "Hushed Tales" })));
+    expect(pensieveApp.app.windows).toMatchObject([{ center: true, preventOverflow: true }]);
   });
 });
 

@@ -290,6 +290,20 @@ await page.mouse(".home-header .lang");
 await sleep(1500);
 check("nor does one she has renamed", renamed && (await saved()).uiLanguage === "en" && (await page.run(PROJECT)).endsWith("Svetilnik\\pensieve.db") && /Ko se znajdete/.test(await page.run(CARD)), await now());
 
+// Whole at each step in the window a 1366 × 768 screen has room for, free of the taskbar (IMP-107), and in the smallest.
+for (const [width, height] of [[1100, 728], [800, 600]]) {
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await fresh();
+  const steps = [];
+  for (const step of [0, 1, 2]) {
+    if (step > 0) await enter();
+    await at(step);
+    await until(`document.querySelector(".welcome img.art")?.complete && document.querySelector(".welcome img.art").naturalWidth > 0`, 40);
+    steps.push((await shown()).inside && (await page.run(`(() => { const step = document.querySelector(".welcome"); return step.scrollHeight <= step.clientHeight; })()`)));
+  }
+  check(`in a window of ${width} × ${height} each step is whole, its buttons too`, steps.every((whole) => whole === true), JSON.stringify(steps));
+}
+
 check("no errors on the page", page.problems.length === 0, page.problems.slice(0, 3).join(" | "));
 console.log(results.every(Boolean) ? "\nALL PASSED" : `\n${results.filter((ok) => !ok).length} FAILED`);
 page.close();
