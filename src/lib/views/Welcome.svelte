@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // Kept here, so that Settings opened from Home's bar, which take the welcome's place, give her back the same step.
+  let step = $state(0);
+</script>
+
 <script lang="ts">
   import BrandMark from "$lib/editor/BrandMark.svelte";
   import { APP_NAME } from "$lib/edition";
@@ -45,14 +50,20 @@
     ["forest", "themeForest"],
   ];
 
-  let step = $state(0);
+  let next = $state<HTMLButtonElement>();
   const last = $derived(step === STEPS.length - 1);
   // The design calls the Sunset look "sunset"; to Pensieve, "sunset" is Day and night.
   const art = $derived(`/art/onboarding/onboarding-${step + 1}-${appearance === "dusk" ? "sunset" : appearance}.svg`);
+
+  function back() {
+    step -= 1;
+    // The first step has no Back: the keyboard goes on to Next before it leaves the page.
+    if (step === 0) next?.focus();
+  }
 </script>
 
 <!-- The first time Pensieve opens (owner, 13 October): three steps, then the tips. -->
-<Modal title={APP_NAME} size="small" onClose={onDone}>
+<Modal title={APP_NAME} size="small" stays onClose={onDone}>
   <div class="welcome">
     <img class="art" src={art} width="800" height="480" alt="" />
     <div class="words" aria-live="polite">
@@ -88,14 +99,11 @@
       <button type="button" class="skip" onclick={onDone}>{t("welcomeSkip")}</button>
     {/if}
     {#if step > 0}
-      <button type="button" onclick={() => (step -= 1)}>{t("tipBack")}</button>
+      <button type="button" onclick={back}>{t("tipBack")}</button>
     {/if}
-    {#if last}
-      <button type="button" class="primary" onclick={onDone}>{t("welcomeStart")}</button>
-    {:else}
-      <!-- svelte-ignore a11y_autofocus -->
-      <button type="button" class="primary" autofocus onclick={() => (step += 1)}>{t("tipNext")}</button>
-    {/if}
+    <!-- One button to the end, so the keyboard stays on it, and Escape in reach. -->
+    <!-- svelte-ignore a11y_autofocus -->
+    <button type="button" class="primary" autofocus bind:this={next} onclick={() => (last ? onDone() : (step += 1))}>{t(last ? "welcomeStart" : "tipNext")}</button>
   {/snippet}
 </Modal>
 
@@ -114,6 +122,8 @@
     height: auto;
     aspect-ratio: 800 / 400;
     object-fit: cover;
+    /* In a low window it gives way first, so the choices under it are all seen. */
+    min-height: 180px;
     background: var(--pv-desk);
   }
 

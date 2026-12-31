@@ -627,8 +627,7 @@
     }
     if (event.key === "Escape" && settingsOpen) {
       event.preventDefault();
-      settingsOpen = false;
-      settingsReturn?.focus();
+      closeSettings();
       return;
     }
     if (event.key === "Escape" && zen) {
@@ -637,6 +636,13 @@
       return;
     }
     if (event.key === "Escape" && find.open) find.close();
+  }
+
+  /** The keyboard goes back to where it was; a page that has opened anew beneath Settings takes it at its end, as any does. */
+  function closeSettings() {
+    settingsOpen = false;
+    if (settingsReturn?.isConnected) settingsReturn.focus();
+    else if (settingsReturn?.matches(".ProseMirror")) textEditor?.commands.focus("end");
   }
 
   async function setZen(on: boolean) {
@@ -1528,6 +1534,8 @@
     restored: () => {
       settingsOpen = false;
       view = "write";
+      // The page opened anew while Settings were still over it, so it didn't take the keyboard.
+      textEditor?.commands.focus("end");
     },
     say,
   });
@@ -1788,28 +1796,47 @@
     void refreshLibrary();
   }
 
+  /** The language is chosen: as the welcome ends, or on Home or in Settings after it. The first project follows (IMP-122). */
+  function languageChosen() {
+    // A save that fails shows by the page, as any other, and is tried again.
+    if (prefs.welcomed) void firstProjectSpeaks().catch(() => undefined);
+  }
+
+  /** The first project's writing in a language, while the project is as it was made: its name too, and nothing else in it. */
+  function firstWritingTold(language: UiLanguage): Writing | null {
+    if (!writing || shelf?.writings.length !== 1 || notesStore.notes.length || notesStore.tasks.length) return null;
+    const named = shelf.title === translate("en", "firstProjectName") || shelf.title === translate("sl", "firstProjectName");
+    return named ? firstWritingIn(writing, language) : null;
+  }
+
   /**
-   * The first project, made before its language was chosen in the welcome, in the language chosen (IMP-121): its
-   * writing's title and pages, then its folder's name. Only while both are as they were made.
+   * The first project, made before its language was chosen, in the language chosen (IMP-121): its writing's title and
+   * pages, then its folder's name. Only while all of it is as it was made. Each step asks for the language anew, as she
+   * may have changed it back meanwhile.
    */
-  async function firstProjectSpeaks(language: UiLanguage) {
-    let told = false;
+  async function firstProjectSpeaks() {
+    // Pensieve has just started, and the project is still being opened.
+    if (!writing) await changes;
+    // Any other project isn't disturbed: its editor stays open.
+    if (!firstWritingTold(prefs.uiLanguage)) return;
     await withEditorClosed(async () => {
-      const next = writing && firstWritingIn(writing, language);
+      // A note or a to-do may have been made in a view of its own.
+      await loadOrganizer();
+      const next = firstWritingTold(prefs.uiLanguage);
       if (!next) return;
       const before = writingWords;
       writing = next;
       keepToday(before);
-      told = true;
       autosave.schedule();
       await autosave.flush();
       await refreshShelf();
       rememberProject();
     });
+    const language = prefs.uiLanguage;
+    const other = language === "sl" ? "en" : "sl";
     const { path } = folderOf(session.path);
-    const madeAs = translate(language === "sl" ? "en" : "sl", "firstProjectName");
-    // A folder that can't be renamed keeps its name; it is only a name.
-    if (told && isInside(session.path, libraryRoot) && projectName(session.path) === madeAs) await libraryDisk.relocate(path, parentFolder(path), translate(language, "firstProjectName"));
+    // The folder still named in the other language, its writing in this one. One that can't be renamed keeps its name.
+    if (firstWritingTold(other) && isInside(session.path, libraryRoot) && projectName(session.path) === translate(other, "firstProjectName")) await libraryDisk.relocate(path, parentFolder(path), translate(language, "firstProjectName"));
   }
 
   /** The library folder: the one she chose, or Documents\Pensieve (her home folder's when Documents is synced). */
@@ -2409,7 +2436,10 @@
     error={shownSave.state === "error" ? shownSave.message : ""}
     appearance={resolvedTheme(prefs.theme, new Date(clock))}
     {settingsOpen}
-    onLanguage={() => (prefs = { ...prefs, uiLanguage: prefs.uiLanguage === "sl" ? "en" : "sl" })}
+    onLanguage={() => {
+      prefs = { ...prefs, uiLanguage: prefs.uiLanguage === "sl" ? "en" : "sl" };
+      languageChosen();
+    }}
     onTheme={(theme) => (prefs = { ...prefs, theme })}
     onSearch={() => openSearch()}
     onSettings={() => {
@@ -2599,6 +2629,7 @@
                 {@const Editor = EditorPart.current}
                 <Editor
                   page
+                  focusOnOpen={!settingsOpen}
                   docId={chapter.id}
                   initialContent={composePage(chapters, chapters.findIndex((item) => item.id === chapter.id), writing?.split ?? true)}
                   language={writing ? effectiveLanguage(writing, chapter) : "en"}
@@ -2914,8 +2945,7 @@
       onLanguage={(uiLanguage) => (prefs = { ...prefs, uiLanguage })}
       onDone={() => {
         prefs = { ...prefs, welcomed: true };
-        // A save that fails shows by the page, as any other, and is tried again.
-        void firstProjectSpeaks(prefs.uiLanguage).catch(() => undefined);
+        languageChosen();
       }}
     />
   {/if}
@@ -2937,7 +2967,10 @@
       {prefs}
       message={backupMessage}
       onMessageSeen={() => (backupMessage = "")}
-      onChange={(patch) => (prefs = { ...prefs, ...patch })}
+      onChange={(patch) => {
+        prefs = { ...prefs, ...patch };
+        if (patch.uiLanguage) languageChosen();
+      }}
       onChooseFolder={() => void driveBackup.pickFolder()}
       onBackup={() => void driveBackup.now()}
       {projectId}
@@ -2985,10 +3018,7 @@
       }}
       onStopWordCopy={() => (prefs = { ...prefs, wordCopyFolder: "", wordCopyError: "" })}
       startSection={settingsSection}
-      onClose={() => {
-        settingsOpen = false;
-        settingsReturn?.focus();
-      }}
+      onClose={closeSettings}
     />
   {/if}
   {#if versions.open && writing && HistoryPart.current}
@@ -3092,6 +3122,8 @@
 <style>
   /* Clip, not hidden: nothing, not even a scroll into view, may move the window bar off the top. */
   .app {
+    /* Home's own window bar, which the welcome leaves in use. */
+    --home-bar-h: 60px;
     position: relative;
     z-index: 1;
     height: 100%;

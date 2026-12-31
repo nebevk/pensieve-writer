@@ -34,6 +34,8 @@ describe("the first writing, its language chosen after it was made (IMP-121)", (
     expect(firstWritingIn({ ...first, title: "Svetilnik" }, "en")).toBeNull();
     expect(firstWritingIn({ ...first, chapters: [welcome, { ...next, plainText: "Žarek" }] }, "en")).toBeNull();
     expect(firstWritingIn({ ...first, chapters: [welcome, { ...next, title: "Uvod" }] }, "en")).toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [welcome, { ...next, synopsis: "Kako se začne" }] }, "en")).toBeNull();
+    expect(firstWritingIn({ ...first, chapters: [welcome, { ...next, part: "Prvi del" }] }, "en")).toBeNull();
     expect(firstWritingIn({ ...first, chapters: [{ ...welcome, plainText: `${welcome.plainText} Moje.` }, next] }, "en")).toBeNull();
     expect(firstWritingIn({ ...first, chapters: [welcome] }, "en")).toBeNull();
   });

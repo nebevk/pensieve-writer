@@ -135,8 +135,8 @@ check(
 
 // In Slovenian.
 await page.click(".home .lang");
-await until(`document.querySelector(".home .lang")?.textContent.trim() === "SL"`);
-await sleep(300);
+// The first project, untouched, takes the language along (IMP-122).
+check("in Slovenian the first project is Moj prvi projekt", (await until(`!!(${rowSel("Moj prvi projekt")})`)) && !(await hasRow("My first project")));
 await menuOn("Zgodbe ob reki");
 const slovenianMenu = await menuItems();
 await choose("Izbriši projekt");
@@ -159,8 +159,7 @@ const cardMenu = await menuItems();
 check("a project's card has the library's menu, from a right-click", JSON.stringify(cardMenu) === JSON.stringify(["Odpri", "Pokaži v Raziskovalcu", "Izbriši projekt [Del]"]), JSON.stringify(cardMenu));
 await choose("Pokaži v Raziskovalcu");
 check("Pokaži v Raziskovalcu shows its file there", await until(`(window.__PV_HARNESS__.revealed ?? []).some((path) => path.endsWith("\\\\Zgodbe ob reki\\\\pensieve.db"))`), JSON.stringify(await page.run(`window.__PV_HARNESS__.revealed`)));
-// The first project was made while Pensieve spoke English, so it keeps that name.
-await cardMenuOn("My first project");
+await cardMenuOn("Moj prvi projekt");
 check("the open project's card has Delete, off", (await menuItems()).includes("(off) Izbriši projekt [Del]"), JSON.stringify(await menuItems()));
 await page.key("Escape", "Escape", 27);
 await sleep(200);

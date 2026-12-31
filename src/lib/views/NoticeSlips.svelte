@@ -88,8 +88,9 @@
     right: 0;
   }
 
-  /* Over a window opened there they stand at its top, as in the other views, not on what is in it. */
-  :global(.scrim) ~ .notices.home {
+  /* Over a window opened there they stand at its top, as in the other views, not on what is in it; the welcome leaves
+     the header in use. */
+  :global(.scrim:not(.stays)) ~ .notices.home {
     top: 3px;
   }
 

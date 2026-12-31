@@ -210,6 +210,7 @@ check("and nothing changed yet", !(await seen()).text.includes("žerjav"));
 await page.shoot(`${shots}restore-guide-contents.png`);
 await press(".window .guide button", "Restore 1 writing");
 await until(`(document.querySelector(".paper .ProseMirror")?.innerText ?? "").includes("žerjav")`);
+check("restored, Settings close and the keyboard is on the page", await until(`!document.querySelector(".window") && !!document.activeElement?.closest(".paper .ProseMirror")`, 20), await page.run(`document.activeElement?.outerHTML.slice(0, 80)`));
 await closeWindow();
 await sleep(600);
 const fromBackup = await seen();

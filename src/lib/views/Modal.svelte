@@ -6,6 +6,7 @@
   let {
     title,
     size = "large",
+    stays = false,
     onClose,
     children,
     foot,
@@ -14,6 +15,11 @@
     title: string;
     /** large: Settings' size, for a window with a list down its side; small: one thing at a time. */
     size?: "large" | "small";
+    /**
+     * Only its own buttons and Escape close it, for the welcome, which never comes again (IMP-122): a click beside it
+     * does nothing, and Home's bar stays in use above it, for the window's buttons and the language.
+     */
+    stays?: boolean;
     onClose: () => void;
     children: Snippet;
     /** Buttons along the window's foot, on the right as in Windows. */
@@ -41,6 +47,11 @@
     };
   });
 
+  /** A window that stays keeps the keyboard, whatever is pressed beside it; another window over it has its own. */
+  function hold(event: MouseEvent) {
+    if (stays && event.target instanceof Element && !event.target.closest(".window")) event.preventDefault();
+  }
+
   function keys(event: KeyboardEvent) {
     // Ctrl+S saves as it does everywhere; the page's other shortcuts stay out of the window.
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") return;
@@ -58,7 +69,7 @@
     if (items.length === 0) return;
     const first = items[0];
     const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -68,13 +79,16 @@
   }
 </script>
 
-<!-- A window over the dimmed app, as Settings is: its name and ✕ at the top, Escape or a click beside it closes it. -->
+<svelte:document onmousedown={hold} />
+
+<!-- A window over the dimmed app, as Settings is: its name and ✕ at the top; Escape closes it, and a click beside it, unless it stays. -->
 <div
   class="scrim"
+  class:stays
   role="presentation"
   onpointerdown={(event) => (downOnScrim = event.target === event.currentTarget)}
   onclick={(event) => {
-    if (downOnScrim && event.target === event.currentTarget) onClose();
+    if (!stays && downOnScrim && event.target === event.currentTarget) onClose();
   }}
 >
   <div
@@ -112,6 +126,10 @@
     animation: scrim-in var(--pv-dur-fast, 160ms) ease-out;
   }
 
+  .scrim.stays {
+    top: var(--home-bar-h);
+  }
+
   .window {
     display: flex;
     flex-direction: column;
@@ -131,6 +149,11 @@
   .window.small {
     width: min(640px, calc(100% - 48px));
     max-height: min(660px, calc(100% - 48px));
+  }
+
+  /* Home's bar has taken room above it already. */
+  .stays > .window.small {
+    max-height: min(660px, calc(100% - 24px));
   }
 
   .window:focus {

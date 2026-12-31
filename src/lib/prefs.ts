@@ -35,7 +35,7 @@ export type Prefs = {
   toolsExpanded: boolean;
   /** Tutorial tips the first time she reaches each place (Settings → General). */
   tips: boolean;
-  /** The welcome window has been seen: it shows once, the first time Pensieve opens (owner, 13 October). */
+  /** The welcome has been ended (owner, 13 October); until then it opens at every start (IMP-122). */
   welcomed: boolean;
   /** The places whose tips she has been through: home, write, notes, book. */
   tipsSeen: string[];

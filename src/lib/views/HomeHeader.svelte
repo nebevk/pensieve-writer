@@ -106,7 +106,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    height: 60px;
+    height: var(--home-bar-h);
     flex: none;
     /* As wide a margin as Home's own, so the mark stands over the page's left edge. */
     padding: 0 var(--home-margin);
